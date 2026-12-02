@@ -1,0 +1,8 @@
+node_modules/
+dist/
+dist-portable/
+coverage/
+src-tauri/target/
+src-tauri/gen/
+mditor.data/
+mditor.settings.json*

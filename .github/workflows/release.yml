@@ -1,0 +1,52 @@
+name: release
+
+# v* 태그를 푸시하면 exe를 빌드해 같은 태그의 릴리스에 올린다.
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Build portable exe
+        run: npm run app:build
+
+      - name: Collect artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist-portable | Out-Null
+          Copy-Item src-tauri/target/release/mditor.exe dist-portable/mditor.exe -Force
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist-portable/mditor.exe
+          body: |
+            설치 없이 실행하는 Windows용 WYSIWYG 마크다운 편집기.
+
+            아래 **mditor.exe** 를 받아 바로 실행하세요(설치 불필요, 약 5.4MB).
+            서명되지 않은 실행 파일이라 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있습니다 → **추가 정보 → 실행**.

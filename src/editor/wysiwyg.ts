@@ -7,6 +7,7 @@ import { getScrollFraction, setScrollFraction } from './scroll'
 import { installCopyHandler } from './copy'
 import { installFind } from './find/find-controller'
 import { installTooltips } from './tooltips'
+import { appendTableSummary, runTableSum } from './table/prosemirror-table'
 import type { ImageResolver } from '../clipboard/inline-images'
 import { createFindBar } from '../ui/find-bar'
 
@@ -86,6 +87,8 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
       view.dispatch(view.state.tr.insertText(text).scrollIntoView())
       focusEditor()
     },
+    tableSum: (config, kinds) => (view ? runTableSum(view, config, kinds) : { kind: 'none' }),
+    tableAppendSummary: (config, kinds) => (view ? appendTableSummary(view, config, kinds) : { kind: 'none' }),
     getScroll: () => getScrollFraction(options.scroller),
     setScroll: (f) => setScrollFraction(options.scroller, f),
     destroy: async () => {

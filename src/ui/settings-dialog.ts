@@ -1,10 +1,12 @@
 import { h } from './dom'
 import type { AssociationStatus, DataLocation, Settings } from '../ipc/schemas'
+import { loadEffortConfig, saveEffortConfig } from '../table/config'
 
 export interface SettingsDeps {
   readonly getSettings: () => Settings
   readonly saveSettings: (s: Settings) => Promise<void>
   readonly location: () => DataLocation | null
+  readonly fileAssociation: boolean
   readonly associationStatus: () => Promise<AssociationStatus>
   readonly register: () => Promise<void>
   readonly unregister: () => Promise<void>
@@ -36,7 +38,41 @@ export async function openSettingsDialog(dialog: HTMLDialogElement, deps: Settin
   }
   const location = deps.location()
 
-  dialog.replaceChildren(
+  const effortNumber = (key: 'hoursPerDay' | 'daysPerMonth'): HTMLInputElement => {
+    const input = h('input', {
+      type: 'number',
+      min: '1',
+      step: '0.5',
+      value: String(loadEffortConfig()[key]),
+      class: 'effort-input',
+    }) as HTMLInputElement
+    input.addEventListener('change', () => {
+      const n = Number(input.value)
+      if (Number.isFinite(n) && n >= 1) saveEffortConfig({ ...loadEffortConfig(), [key]: n })
+      else input.value = String(loadEffortConfig()[key])
+    })
+    return input
+  }
+  const effortFieldset = h('fieldset', {},
+    h('legend', {}, '공수 환산 (∑ 합계에서 m/h·m/d·m/m 더할 때)'),
+    h('label', {}, '1일 = ', effortNumber('hoursPerDay'), ' m/h'),
+    h('label', {}, '1월 = ', effortNumber('daysPerMonth'), ' m/d'),
+    h('p', { class: 'muted' }, '예: 1일=8h, 1월=20일이면 1 m/m = 160 m/h.'),
+  )
+
+  const associationFieldset = deps.fileAssociation
+    ? h('fieldset', {},
+        h('legend', {}, '.md 파일 연결 (현재 사용자만, 관리자 권한 불필요)'),
+        status,
+        h('div', { class: 'row' },
+          h('button', { type: 'button', class: 'bar-btn', onclick: run(deps.register) }, '등록 후 기본 앱 설정 열기'),
+          h('button', { type: 'button', class: 'bar-btn', onclick: run(deps.unregister) }, '등록 해제'),
+        ),
+        h('p', { class: 'muted' }, 'Windows 11에서는 기본 앱을 프로그램이 직접 바꿀 수 없습니다. 열리는 설정 화면에서 .md 의 기본 앱으로 mditor를 고르세요.'),
+      )
+    : null
+
+  const children: (HTMLElement | null)[] = [
     h('h2', {}, '설정'),
     h('fieldset', {},
       h('legend', {}, '테마'),
@@ -54,21 +90,16 @@ export async function openSettingsDialog(dialog: HTMLDialogElement, deps: Settin
         ' 인터넷 이미지(https://) 불러오기',
       ),
     ),
-    h('fieldset', {},
-      h('legend', {}, '.md 파일 연결 (현재 사용자만, 관리자 권한 불필요)'),
-      status,
-      h('div', { class: 'row' },
-        h('button', { type: 'button', class: 'bar-btn', onclick: run(deps.register) }, '등록 후 기본 앱 설정 열기'),
-        h('button', { type: 'button', class: 'bar-btn', onclick: run(deps.unregister) }, '등록 해제'),
-      ),
-      h('p', { class: 'muted' }, 'Windows 11에서는 기본 앱을 프로그램이 직접 바꿀 수 없습니다. 열리는 설정 화면에서 .md 의 기본 앱으로 mditor를 고르세요.'),
-    ),
+    effortFieldset,
+    associationFieldset,
     h('fieldset', {},
       h('legend', {}, '데이터 위치'),
       h('p', { class: 'muted' }, location ? `${location.portable ? '포터블' : '비포터블(실행 폴더에 쓸 수 없음)'}: ${location.dir}` : '알 수 없음'),
     ),
     h('div', { class: 'row end' }, h('button', { type: 'button', class: 'bar-btn primary', onclick: () => dialog.close() }, '닫기')),
-  )
+  ]
+
+  dialog.replaceChildren(...children.filter((x): x is HTMLElement => x !== null))
   dialog.showModal()
-  await refreshStatus()
+  if (deps.fileAssociation) await refreshStatus()
 }

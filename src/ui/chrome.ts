@@ -2,6 +2,7 @@ import { h } from './dom'
 import type { DocState } from '../state/document'
 import { isDirty } from '../state/document'
 import type { DataLocation } from '../ipc/schemas'
+import { APP_VERSION, versionLabel } from '../version'
 
 export interface AppBarActions {
   readonly newWindow: () => void
@@ -11,10 +12,15 @@ export interface AppBarActions {
   readonly toggleMode: () => void
   readonly settings: () => void
   readonly symbols: () => void
+  readonly tableSum: () => void
+  readonly convert: () => void
 }
 
-function button(label: string, title: string, onClick: () => void, id?: string): HTMLButtonElement {
-  return h('button', { type: 'button', title, class: 'bar-btn', ...(id ? { id } : {}), onclick: () => onClick() }, label)
+function button(label: string, title: string, onClick: () => void, id?: string, keepFocus = false): HTMLButtonElement {
+  const btn = h('button', { type: 'button', title, class: 'bar-btn', ...(id ? { id } : {}), onclick: () => onClick() }, label)
+  // Keep the editor's selection (e.g. a selected cell range) alive across the click.
+  if (keepFocus) btn.addEventListener('mousedown', (event) => event.preventDefault())
+  return btn
 }
 
 export function renderAppBar(container: HTMLElement, actions: AppBarActions): void {
@@ -26,6 +32,8 @@ export function renderAppBar(container: HTMLElement, actions: AppBarActions): vo
     h('span', { class: 'bar-spacer' }),
     h('span', { id: 'page-nav', class: 'page-nav', hidden: true }),
     h('span', { class: 'bar-spacer' }),
+    button('∑ 합계', '표 합계·평균·개수 (빈 셀=그 셀에 합계 / 그 외=미리보기 + 행 추가 버튼). 공수 m/h·m/d·m/m 환산 합산', actions.tableSum, 'btn-sum', true),
+    button('⇄ 환산', '단위 환산기 (m/h·m/d·m/m)', actions.convert, 'btn-convert'),
     button('Ω 기호', '특수문자 넣기 (구성도·체크박스·화살표 등)', actions.symbols, 'btn-symbols'),
     button('원문 보기', 'WYSIWYG / 마크다운 원문 전환 (Ctrl+/)', actions.toggleMode, 'btn-mode'),
     button('설정', '설정 (Ctrl+,)', actions.settings),
@@ -54,6 +62,7 @@ export function renderStatusBar(container: HTMLElement, doc: DocState, location:
     h('span', {}, `${ENCODING_LABEL[doc.format.encoding]}${doc.format.bom ? ' BOM' : ''}`),
     h('span', {}, doc.format.eol.toUpperCase()),
     location && !location.portable && h('span', { class: 'status-warn', title: location.dir }, '비포터블 모드'),
+    h('span', { class: 'status-version', title: `빌드: ${versionLabel()}` }, `v${APP_VERSION}`),
   ]
   container.replaceChildren(...items.filter((x): x is HTMLSpanElement => Boolean(x)))
 }

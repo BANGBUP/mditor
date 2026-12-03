@@ -1,11 +1,13 @@
 {
   "name": "mditor",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:web": "vite --config vite.web.config.ts",
     "build": "tsc --noEmit && vite build",
+    "web:build": "tsc --noEmit && vite build --config vite.web.config.ts",
     "test": "vitest run",
     "test:cov": "vitest run --coverage",
     "tauri": "tauri",
@@ -25,10 +27,13 @@
     "@tauri-apps/plugin-opener": "^2.7.3",
     "codemirror": "^6.0.2",
     "dompurify": "^3.5.0",
+    "rehype-parse": "^9.0.1",
+    "rehype-remark": "^10.0.1",
     "rehype-stringify": "^10.0.1",
     "remark-gfm": "^4.0.1",
     "remark-parse": "^11.0.0",
     "remark-rehype": "^11.1.2",
+    "remark-stringify": "^11.0.0",
     "unified": "^11.0.5",
     "zod": "^4.6.7"
   },
@@ -39,6 +44,7 @@
     "playwright-core": "^1.65.2",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
+    "vite-plugin-singlefile": "^2.3.4",
     "vitest": "^5.1.2"
   }
 }

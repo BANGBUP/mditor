@@ -35,18 +35,28 @@ jobs:
       - name: Build portable exe
         run: npm run app:build
 
-      - name: Collect artifact
+      - name: Build single-file web app
+        run: npm run web:build
+
+      - name: Collect artifacts
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist-portable | Out-Null
           Copy-Item src-tauri/target/release/mditor.exe dist-portable/mditor.exe -Force
+          Copy-Item dist-web/index.html dist-portable/mditor.html -Force
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist-portable/mditor.exe
+          files: |
+            dist-portable/mditor.exe
+            dist-portable/mditor.html
           body: |
-            설치 없이 실행하는 Windows용 WYSIWYG 마크다운 편집기.
+            설치 없이 실행하는 WYSIWYG 마크다운 편집기. 두 가지로 제공합니다.
 
-            아래 **mditor.exe** 를 받아 바로 실행하세요(설치 불필요, 약 5.4MB).
+            **mditor.exe** — Windows 네이티브(약 5.4MB). 받아서 바로 실행(설치 불필요).
             서명되지 않은 실행 파일이라 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있습니다 → **추가 정보 → 실행**.
+
+            **mditor.html** — 단일 HTML 파일. 브라우저(Edge·Chrome)에서 더블클릭하면 바로 실행됩니다.
+            설치·실행 파일이 필요 없어, exe 반입이 막힌 폐쇄망에도 메일 등으로 전달해 쓸 수 있습니다.
+            열기/저장은 File System Access를 지원하는 브라우저에서는 로컬 파일에 바로, 그 밖에는 파일 선택·내려받기로 동작합니다.

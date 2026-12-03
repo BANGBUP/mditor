@@ -1,6 +1,4 @@
-import { getCurrentWindow } from '@tauri-apps/api/window'
-import { message } from '@tauri-apps/plugin-dialog'
-import { api } from '../ipc/api'
+import { api, capabilities, shell } from '../platform'
 import { DEFAULT_SETTINGS, toAppError, type DataLocation, type DocChanged, type DocPayload, type Settings } from '../ipc/schemas'
 import * as D from '../state/document'
 import type { EditorHandle } from '../editor/types'
@@ -9,6 +7,11 @@ import { createSource } from '../editor/source'
 import { hideBanner, renderStatusBar, showBanner, toast, updateAppBar } from '../ui/chrome'
 import { renderPageNav } from '../ui/page-nav'
 import { documentImageResolver, imageUrl, selectionImageResolver, storeImage } from './images'
+import { loadEffortConfig } from '../table/config'
+import type { SummaryKind } from '../table/compute'
+import type { TableSumOutcome } from '../editor/table/outcome'
+
+const SUM_KINDS: readonly SummaryKind[] = ['sum', 'avg', 'count']
 
 export interface ControllerDom {
   readonly host: HTMLElement
@@ -20,10 +23,6 @@ export interface ControllerDom {
 }
 
 const samePath = (a: string | null, b: string | null) => a !== null && b !== null && a.toLowerCase() === b.toLowerCase()
-
-async function confirm(text: string): Promise<boolean> {
-  return (await message(text, { title: 'mditor', kind: 'warning', buttons: 'OkCancel' })) === 'Ok'
-}
 
 export function createController(dom: ControllerDom) {
   let doc: D.DocState = D.emptyDoc()
@@ -55,7 +54,7 @@ export function createController(dom: ControllerDom) {
     if (title !== lastTitle) {
       lastTitle = title
       document.title = title
-      getCurrentWindow().setTitle(title).catch(report)
+      shell.setTitle(title).catch(report)
     }
   }
 
@@ -122,7 +121,7 @@ export function createController(dom: ControllerDom) {
   async function writeTo(path: string): Promise<boolean> {
     flush()
     const snapshot = doc
-    if (snapshot.lossy && !(await confirm('이 파일에는 해석하지 못한 문자가 있습니다. 저장하면 그 문자가 � 로 바뀝니다. 저장할까요?'))) {
+    if (snapshot.lossy && !(await shell.confirm('이 파일에는 해석하지 못한 문자가 있습니다. 저장하면 그 문자가 � 로 바뀝니다. 저장할까요?'))) {
       return false
     }
     const text = D.textToSave(snapshot)
@@ -137,9 +136,9 @@ export function createController(dom: ControllerDom) {
         return true
       } catch (error) {
         const { code, message: why } = toAppError(error)
-        if (code === 'conflict' && (await confirm(`${why}.\n그래도 지금 내용으로 덮어쓸까요?`))) {
+        if (code === 'conflict' && (await shell.confirm(`${why}.\n그래도 지금 내용으로 덮어쓸까요?`))) {
           expected = null
-        } else if (code === 'unencodable' && (await confirm(`${why}.\nUTF-8로 바꿔서 저장할까요?`))) {
+        } else if (code === 'unencodable' && (await shell.confirm(`${why}.\nUTF-8로 바꿔서 저장할까요?`))) {
           format = { ...format, encoding: 'utf-8', bom: false }
         } else if (code === 'conflict' || code === 'unencodable') {
           return false
@@ -170,8 +169,18 @@ export function createController(dom: ControllerDom) {
     if (samePath(doc.path, path)) return
     flush()
     if (!D.isPristineUntitled(doc)) {
-      await api.openWindow(path)
-      return
+      // Native spawns a second window; the single-tab web build loads in place
+      // after guarding the current document's unsaved changes. (saveInner is
+      // called directly: we already run inside the serial queue here.)
+      if (capabilities.multiWindow) {
+        await api.openWindow(path)
+        return
+      }
+      if (D.isDirty(doc)) {
+        const choice = await shell.confirmSaveClose(D.displayName(doc))
+        if (choice === 'cancel') return
+        if (choice === 'save' && !(await saveInner())) return
+      }
     }
     try {
       await load(await api.openDocument(path))
@@ -235,13 +244,9 @@ export function createController(dom: ControllerDom) {
   async function confirmClose(): Promise<boolean> {
     flush()
     if (!D.isDirty(doc)) return true
-    const answer = await message(`"${D.displayName(doc)}"의 변경 내용을 저장할까요?`, {
-      title: 'mditor',
-      kind: 'warning',
-      buttons: { yes: '저장', no: '저장 안 함', cancel: '취소' },
-    })
-    if (answer === 'Yes' || answer === '저장') return (await serial(saveInner)) === true
-    return answer === 'No' || answer === '저장 안 함'
+    const choice = await shell.confirmSaveClose(D.displayName(doc))
+    if (choice === 'save') return (await serial(saveInner)) === true
+    return choice === 'discard'
   }
 
   async function applySettings(next: Settings): Promise<void> {
@@ -294,12 +299,32 @@ export function createController(dom: ControllerDom) {
     prevPage: () => void serial(() => goToPage(Math.max(doc.page - 1, 0))),
     onDocChanged,
     confirmClose,
+    isDirty: (): boolean => {
+      flush()
+      return D.isDirty(doc)
+    },
     applySettings,
     insertText: (text: string) => {
       try {
         editor?.insertText(text)
       } catch (error) {
         report(error)
+      }
+    },
+    tableSum: (): TableSumOutcome => {
+      try {
+        return editor?.tableSum(loadEffortConfig(), SUM_KINDS) ?? { kind: 'none' }
+      } catch (error) {
+        report(error)
+        return { kind: 'none' }
+      }
+    },
+    tableAppendSummary: (): TableSumOutcome => {
+      try {
+        return editor?.tableAppendSummary(loadEffortConfig(), SUM_KINDS) ?? { kind: 'none' }
+      } catch (error) {
+        report(error)
+        return { kind: 'none' }
       }
     },
     getSettings: () => settings,

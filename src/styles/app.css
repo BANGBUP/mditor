@@ -6,6 +6,13 @@
   --accent: #2563eb;
   --warn: #b45309;
   --page-bg: #ffffff;
+  /* Clearly visible outlines for tables and boxed blocks (Crepe's defaults are faint). */
+  --grid-line: #b9c0c9;
+  --box-border: #c2c8d0;
+  --box-bg: #f1f3f5;
+  --th-bg: #e9edf1;
+  --quote-bar: #9aa4b2;
+  --quote-bg: #f6f8fa;
   color-scheme: light;
   font-family: 'Segoe UI', 'Malgun Gothic', system-ui, sans-serif;
 }
@@ -18,6 +25,12 @@ html[data-theme='dark'] {
   --accent: #60a5fa;
   --warn: #fbbf24;
   --page-bg: #1a1a1a;
+  --grid-line: #50545b;
+  --box-border: #4a4e55;
+  --box-bg: #242424;
+  --th-bg: #2a2d31;
+  --quote-bar: #5b6470;
+  --quote-bg: #202124;
   color-scheme: dark;
 }
 
@@ -99,6 +112,11 @@ body {
 .status-warn {
   color: var(--warn);
   font-weight: 600;
+}
+
+.status-version {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .bar-spacer {
@@ -212,6 +230,40 @@ body {
   white-space: normal;
   word-break: keep-all;
   overflow-wrap: anywhere;
+  /* Draw every cell's grid lines; Crepe's own outline is nearly invisible. */
+  border: 1px solid var(--grid-line);
+}
+
+.wysiwyg-root .milkdown th {
+  background: var(--th-bg);
+  font-weight: 600;
+}
+
+/* Boxed blocks (code block, blockquote) need a clear edge against the page. */
+.wysiwyg-root .milkdown pre,
+.wysiwyg-root .milkdown .cm-editor {
+  border: 1px solid var(--box-border);
+  border-radius: 6px;
+  background: var(--box-bg);
+}
+
+.wysiwyg-root .milkdown blockquote {
+  border-left: 4px solid var(--quote-bar);
+  background: var(--quote-bg);
+  border-radius: 0 6px 6px 0;
+  padding: 2px 14px;
+}
+
+/* The editing caret: Crepe/CodeMirror defaults are faint, so pin it to the
+   text colour and thicken the source-mode bar for a clear, dark cursor. */
+.wysiwyg-root .milkdown .ProseMirror {
+  caret-color: var(--bar-fg);
+}
+
+.cm-editor .cm-cursor,
+.cm-editor .cm-cursor-primary {
+  border-left-width: 2px;
+  border-left-color: var(--bar-fg);
 }
 
 .wysiwyg-root .milkdown th code,
@@ -375,6 +427,82 @@ body {
   border-color: var(--accent);
 }
 
+.sum-popover {
+  position: fixed;
+  top: 44px;
+  right: 12px;
+  z-index: 40;
+  display: none;
+  min-width: 200px;
+  padding: 10px 14px 12px;
+  background: var(--bar-bg);
+  color: var(--bar-fg);
+  border: 1px solid var(--bar-border);
+  border-radius: 10px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.22);
+}
+
+.sum-popover.visible {
+  display: block;
+}
+
+.sum-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sum-close {
+  padding: 2px 8px;
+  color: var(--bar-fg);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sum-close:hover {
+  border-color: var(--bar-border);
+}
+
+.sum-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 2px 0;
+  font-size: 13px;
+}
+
+.sum-label {
+  color: var(--muted);
+}
+
+.sum-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.sum-append {
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 12px;
+  color: #fff;
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.sum-append:hover {
+  filter: brightness(1.08);
+}
+
 .banner {
   display: flex;
   align-items: center;
@@ -421,8 +549,53 @@ dialog#settings {
   padding: 18px 22px;
 }
 
-dialog#settings::backdrop {
+dialog#settings::backdrop,
+dialog.converter::backdrop {
   background: rgb(0 0 0 / 35%);
+}
+
+dialog.converter {
+  width: min(360px, 92vw);
+  border: 1px solid var(--bar-border);
+  border-radius: 10px;
+  background: var(--page-bg);
+  color: var(--bar-fg);
+  padding: 18px 22px;
+}
+
+dialog.converter h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+
+.conv-unit {
+  font: inherit;
+  padding: 3px 6px;
+  border: 1px solid var(--bar-border);
+  border-radius: 6px;
+  background: var(--page-bg);
+  color: var(--bar-fg);
+}
+
+.conv-out {
+  margin: 14px 0 8px;
+}
+
+.conv-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 3px 0;
+  font-size: 15px;
+}
+
+.conv-eq {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.conv-u {
+  color: var(--muted);
 }
 
 dialog#settings h2 {
@@ -442,6 +615,16 @@ dialog#settings label {
   align-items: center;
   gap: 4px;
   margin-right: 16px;
+}
+
+.effort-input {
+  width: 4.5em;
+  padding: 3px 6px;
+  font: inherit;
+  color: var(--bar-fg);
+  background: var(--page-bg);
+  border: 1px solid var(--bar-border);
+  border-radius: 6px;
 }
 
 .muted {

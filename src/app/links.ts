@@ -1,5 +1,4 @@
-import { openUrl } from '@tauri-apps/plugin-opener'
-import { api } from '../ipc/api'
+import { api, shell } from '../platform'
 import { classifyLink } from '../security/url-policy'
 
 export interface LinkDeps {
@@ -31,7 +30,7 @@ function follow(href: string, deps: LinkDeps): void {
   const action = classifyLink(href)
   switch (action.kind) {
     case 'external':
-      openUrl(action.url).catch(deps.report)
+      shell.openExternal(action.url).catch(deps.report)
       return
     case 'markdown': {
       const base = deps.docPath()

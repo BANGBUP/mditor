@@ -1,4 +1,4 @@
-import { api } from '../ipc/api'
+import { api, capabilities } from '../platform'
 import { dirname, extensionForMime, isPathInside, resolveImageSrc, stamp } from '../media/image-src'
 import type { ImageResolver } from '../clipboard/inline-images'
 
@@ -100,8 +100,10 @@ export function selectionImageResolver(docPath: string | null, allowRemote: bool
 export async function storeImage(file: File, ensurePath: () => Promise<string | null>): Promise<string> {
   const ext = extensionForMime(file.type)
   if (!ext) throw new Error(`지원하지 않는 이미지 형식입니다: ${file.type || '알 수 없음'}`)
+  const data = toBase64(await file.arrayBuffer())
+  // Inline backends (web) embed the image as a data URI, so no saved path is needed.
+  if (capabilities.inlineImages) return api.saveImage('', data, ext, stamp(new Date()))
   const docPath = await ensurePath()
   if (!docPath) throw new Error('이미지를 넣으려면 먼저 문서를 저장해야 합니다')
-  const data = toBase64(await file.arrayBuffer())
   return api.saveImage(docPath, data, ext, stamp(new Date()))
 }

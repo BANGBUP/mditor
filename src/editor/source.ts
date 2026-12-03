@@ -4,6 +4,8 @@ import { languages } from '@codemirror/language-data'
 import { oneDark } from '@codemirror/theme-one-dark'
 import type { EditorHandle, EditorOptions } from './types'
 import { getScrollFraction, setScrollFraction } from './scroll'
+import { runSourceTableSum } from './table/source-table'
+import { htmlToMarkdown, looksStructured } from '../clipboard/html-to-markdown'
 
 export interface SourceOptions extends EditorOptions {
   readonly dark: boolean
@@ -18,6 +20,19 @@ export async function createSource(options: SourceOptions): Promise<EditorHandle
       basicSetup,
       markdown({ codeLanguages: languages }),
       EditorView.lineWrapping,
+      // Pasting structured HTML (e.g. from Confluence) converts to markdown;
+      // plain/inline pastes fall through to the default behaviour.
+      EditorView.domEventHandlers({
+        paste: (event, view) => {
+          const html = event.clipboardData?.getData('text/html') ?? ''
+          if (!looksStructured(html)) return false
+          const md = htmlToMarkdown(html)
+          if (md === '') return false
+          event.preventDefault()
+          view.dispatch(view.state.replaceSelection(md), { scrollIntoView: true })
+          return true
+        },
+      }),
       ...(options.dark ? [oneDark] : []),
       EditorView.updateListener.of((update) => {
         if (update.docChanged) options.onChange(update.state.doc.toString())
@@ -31,6 +46,8 @@ export async function createSource(options: SourceOptions): Promise<EditorHandle
       view.dispatch(view.state.replaceSelection(text), { scrollIntoView: true })
       view.focus()
     },
+    tableSum: (config, kinds) => runSourceTableSum(view, config, kinds),
+    tableAppendSummary: (config, kinds) => runSourceTableSum(view, config, kinds),
     getScroll: () => getScrollFraction(view.scrollDOM),
     setScroll: (f) => setScrollFraction(view.scrollDOM, f),
     destroy: async () => {

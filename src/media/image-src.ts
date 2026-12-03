@@ -103,6 +103,15 @@ export function extensionForMime(mime: string): string | null {
   return MIME_EXT[mime.toLowerCase()] ?? null
 }
 
+/** Raster MIME type for a file extension (reverse of `extensionForMime`), or null. */
+export function mimeForExtension(ext: string): string | null {
+  const lower = ext.replace(/^\./, '').toLowerCase()
+  for (const [mime, mapped] of Object.entries(MIME_EXT)) {
+    if (mapped === lower) return mime
+  }
+  return lower === 'jpeg' ? 'image/jpeg' : null
+}
+
 /** Local-time stamp `YYYYMMDD-HHmmss` used for pasted image names. */
 export function stamp(date: Date): string {
   const p = (n: number) => String(n).padStart(2, '0')

@@ -3,6 +3,7 @@ import rehypeRemark from 'rehype-remark'
 import remarkGfm from 'remark-gfm'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
+import { normalizeTables } from './normalize-tables'
 
 // Parses pasted HTML (e.g. copied from Confluence) and serialises it to GFM
 // markdown. rehype-parse never executes scripts, and unknown wrappers collapse
@@ -15,7 +16,15 @@ const processor = unified()
 
 export function htmlToMarkdown(html: string): string {
   if (html.trim() === '') return ''
-  return String(processor.processSync(html)).trim()
+  try {
+    // Merged cells and multi-line cells are flattened to a rectangular grid
+    // first, so the GFM table keeps its columns aligned instead of drifting.
+    return String(processor.processSync(normalizeTables(html))).trim()
+  } catch {
+    // A conversion failure on malformed HTML returns '' so the caller falls back
+    // to the editor's native paste instead of throwing out of the paste handler.
+    return ''
+  }
 }
 
 const BLOCK = /<(?:table|thead|tbody|tr|t[hd]|ul|ol|li|h[1-6]|pre|blockquote|hr|img)\b/i

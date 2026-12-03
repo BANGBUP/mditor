@@ -8,6 +8,8 @@ import { installCopyHandler } from './copy'
 import { installFind } from './find/find-controller'
 import { installTooltips } from './tooltips'
 import { appendTableSummary, runTableSum } from './table/prosemirror-table'
+import { installCellDragSelect } from './table/cell-drag-select'
+import { installTablePaste } from './table/paste-tables'
 import type { ImageResolver } from '../clipboard/inline-images'
 import { createFindBar } from '../ui/find-bar'
 
@@ -76,6 +78,8 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
     options.onError(error)
   }
   const find = view ? setUpFind(view, options.root, focusEditor) : null
+  const removeCellDrag = view ? installCellDragSelect(view, options.root) : () => {}
+  const removeTablePaste = view ? installTablePaste(view, options.root, options.onError) : () => {}
 
   return {
     getMarkdown: () => crepe.getMarkdown(),
@@ -94,6 +98,8 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
     destroy: async () => {
       removeCopy()
       removeTooltips()
+      removeCellDrag()
+      removeTablePaste()
       find?.remove()
       await crepe.destroy()
       options.root.replaceChildren()

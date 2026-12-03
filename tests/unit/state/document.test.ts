@@ -22,7 +22,7 @@ describe('document state', () => {
     const doc = D.emptyDoc()
     expect(D.isDirty(doc)).toBe(false)
     expect(D.isPristineUntitled(doc)).toBe(true)
-    expect(D.windowTitle(doc)).toBe('제목 없음 - mditor')
+    expect(D.windowTitle(doc)).toMatch(/^제목 없음 - mditor \d/)
   })
 
   it('is clean right after loading even though the editor normalised the text', async () => {
@@ -39,7 +39,7 @@ describe('document state', () => {
     expect(next).not.toBe(start)
     expect(D.edited(next, next.current)).toBe(next)
     expect(D.isDirty(next)).toBe(true)
-    expect(D.windowTitle(next)).toBe('● a.md - mditor')
+    expect(D.windowTitle(next)).toMatch(/^● a\.md - mditor \d/)
     const text = D.textToSave(next)
     expect(text).toBe('- [ ] x\n\nhello world\n')
     const after = D.saved(next, next, next.path!, text, next.format, 'h2')

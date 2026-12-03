@@ -2,6 +2,7 @@ node_modules/
 dist/
 dist-web/
 dist-portable/
+mditor.html
 coverage/
 src-tauri/target/
 src-tauri/gen/

@@ -3,6 +3,7 @@ import { preserveMarkdown } from '../preserve/merge'
 import { splitFrontmatter } from '../preserve/frontmatter'
 import { basename } from '../media/image-src'
 import { keepPageEnding, pageAt, pageStart, paginate, referenceDefinitions, type PageInfo } from '../paging/paginate'
+import { APP_VERSION } from '../version'
 
 export type EditorMode = 'wysiwyg' | 'source'
 export type DiskState = 'ok' | 'changed' | 'deleted'
@@ -195,7 +196,7 @@ export function displayName(doc: DocState): string {
 }
 
 export function windowTitle(doc: DocState): string {
-  return `${isDirty(doc) ? '● ' : ''}${displayName(doc)} - mditor`
+  return `${isDirty(doc) ? '● ' : ''}${displayName(doc)} - mditor ${APP_VERSION}`
 }
 
 export function suggestedFileName(doc: DocState): string {

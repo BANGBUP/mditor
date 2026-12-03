@@ -1,6 +1,37 @@
 import { h } from './dom'
 import type { AssociationStatus, DataLocation, Settings } from '../ipc/schemas'
-import { loadEffortConfig, saveEffortConfig } from '../table/config'
+import { loadEffortConfig, loadSumKinds, saveEffortConfig, saveSumKinds } from '../table/config'
+import { LABEL, SUMMARY_KINDS, type SummaryKind } from '../table/compute'
+
+/** Checkboxes for what the ∑ 합계 button computes; at least one stays on. */
+function sumKindsFieldset(onError: (message: string) => void): HTMLElement {
+  const boxes = new Map<SummaryKind, HTMLInputElement>()
+  const save = (changed: HTMLInputElement): void => {
+    const chosen = SUMMARY_KINDS.filter((kind) => boxes.get(kind)?.checked)
+    if (chosen.length === 0) {
+      changed.checked = true
+      return
+    }
+    try {
+      saveSumKinds(chosen)
+    } catch {
+      changed.checked = !changed.checked
+      onError('설정을 저장하지 못했습니다 (브라우저 저장소를 쓸 수 없음)')
+    }
+  }
+  const enabled = new Set(loadSumKinds())
+  const labels = SUMMARY_KINDS.map((kind) => {
+    const box = h('input', { type: 'checkbox', ...(enabled.has(kind) ? { checked: true } : {}) }) as HTMLInputElement
+    box.addEventListener('change', () => save(box))
+    boxes.set(kind, box)
+    return h('label', {}, box, ` ${LABEL[kind]}`)
+  })
+  return h('fieldset', {},
+    h('legend', {}, '∑ 합계 버튼이 계산할 항목'),
+    ...labels,
+    h('p', { class: 'muted' }, '하나 이상 선택. 표에서 우클릭하면 항목을 골라 바로 계산할 수도 있습니다.'),
+  )
+}
 
 export interface SettingsDeps {
   readonly getSettings: () => Settings
@@ -54,11 +85,12 @@ export async function openSettingsDialog(dialog: HTMLDialogElement, deps: Settin
     return input
   }
   const effortFieldset = h('fieldset', {},
-    h('legend', {}, '공수 환산 (∑ 합계에서 m/h·m/d·m/m 더할 때)'),
-    h('label', {}, '1일 = ', effortNumber('hoursPerDay'), ' m/h'),
-    h('label', {}, '1월 = ', effortNumber('daysPerMonth'), ' m/d'),
-    h('p', { class: 'muted' }, '예: 1일=8h, 1월=20일이면 1 m/m = 160 m/h.'),
+    h('legend', {}, '공수 환산 (∑ 합계에서 M/H·M/D·M/M 더할 때)'),
+    h('label', {}, '1일 = ', effortNumber('hoursPerDay'), ' M/H'),
+    h('label', {}, '1월 = ', effortNumber('daysPerMonth'), ' M/D'),
+    h('p', { class: 'muted' }, '예: 1일=8h, 1월=20일이면 1M/M = 160M/H. 단위 없는 숫자는 같은 열의 단위로 봅니다.'),
   )
+  const sumFieldset = sumKindsFieldset(deps.onError)
 
   const associationFieldset = deps.fileAssociation
     ? h('fieldset', {},
@@ -90,6 +122,7 @@ export async function openSettingsDialog(dialog: HTMLDialogElement, deps: Settin
         ' 인터넷 이미지(https://) 불러오기',
       ),
     ),
+    sumFieldset,
     effortFieldset,
     associationFieldset,
     h('fieldset', {},

@@ -7,11 +7,9 @@ import { createSource } from '../editor/source'
 import { hideBanner, renderStatusBar, showBanner, toast, updateAppBar } from '../ui/chrome'
 import { renderPageNav } from '../ui/page-nav'
 import { documentImageResolver, imageUrl, selectionImageResolver, storeImage } from './images'
-import { loadEffortConfig } from '../table/config'
+import { loadEffortConfig, loadSumKinds } from '../table/config'
 import type { SummaryKind } from '../table/compute'
 import type { TableSumOutcome } from '../editor/table/outcome'
-
-const SUM_KINDS: readonly SummaryKind[] = ['sum', 'avg', 'count']
 
 export interface ControllerDom {
   readonly host: HTMLElement
@@ -261,6 +259,16 @@ export function createController(dom: ControllerDom) {
     })
   }
 
+  /** Runs a table-sum action on the live editor, reporting any failure. */
+  const runSum = (action: (e: EditorHandle) => TableSumOutcome): TableSumOutcome => {
+    try {
+      return editor ? action(editor) : { kind: 'none' }
+    } catch (error) {
+      report(error)
+      return { kind: 'none' }
+    }
+  }
+
   return {
     async init(launch: string | null): Promise<void> {
       ;[settings, location] = await Promise.all([api.getSettings(), api.dataLocation()])
@@ -311,22 +319,14 @@ export function createController(dom: ControllerDom) {
         report(error)
       }
     },
-    tableSum: (): TableSumOutcome => {
-      try {
-        return editor?.tableSum(loadEffortConfig(), SUM_KINDS) ?? { kind: 'none' }
-      } catch (error) {
-        report(error)
-        return { kind: 'none' }
-      }
-    },
-    tableAppendSummary: (): TableSumOutcome => {
-      try {
-        return editor?.tableAppendSummary(loadEffortConfig(), SUM_KINDS) ?? { kind: 'none' }
-      } catch (error) {
-        report(error)
-        return { kind: 'none' }
-      }
-    },
+    /** ∑ button: the kinds enabled in settings (합계 only by default). */
+    tableSum: (): TableSumOutcome => runSum((e) => e.tableSum(loadEffortConfig(), loadSumKinds(), 'preview')),
+    /** Context menu: one chosen kind; a lone filled cell gets a summary row. */
+    tableSumKind: (kind: SummaryKind): TableSumOutcome =>
+      runSum((e) => e.tableSum(loadEffortConfig(), [kind], 'append')),
+    /** Whole-table summary rows; the enabled kinds unless given. */
+    tableAppendSummary: (kinds?: readonly SummaryKind[]): TableSumOutcome =>
+      runSum((e) => e.tableAppendSummary(loadEffortConfig(), kinds ?? loadSumKinds())),
     getSettings: () => settings,
     getLocation: () => location,
     getDocPath: () => doc.path,

@@ -32,7 +32,7 @@ export function renderAppBar(container: HTMLElement, actions: AppBarActions): vo
     h('span', { class: 'bar-spacer' }),
     h('span', { id: 'page-nav', class: 'page-nav', hidden: true }),
     h('span', { class: 'bar-spacer' }),
-    button('∑ 합계', '표 합계·평균·개수 (빈 셀=그 셀에 합계 / 그 외=미리보기 + 행 추가 버튼). 공수 m/h·m/d·m/m 환산 합산', actions.tableSum, 'btn-sum', true),
+    button('∑ 합계', '표 계산 (설정에서 고른 합계·평균·개수). 셀을 드래그=선택 범위 아래에 / 빈 셀=그 칸에 / 그 외=미리보기. 표에서 우클릭하면 항목 선택. M/H·M/D·M/M 환산', actions.tableSum, 'btn-sum', true),
     button('⇄ 환산', '단위 환산기 (m/h·m/d·m/m)', actions.convert, 'btn-convert'),
     button('Ω 기호', '특수문자 넣기 (구성도·체크박스·화살표 등)', actions.symbols, 'btn-symbols'),
     button('원문 보기', 'WYSIWYG / 마크다운 원문 전환 (Ctrl+/)', actions.toggleMode, 'btn-mode'),

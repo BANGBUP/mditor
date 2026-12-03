@@ -11,6 +11,7 @@ import { openSettingsDialog } from './ui/settings-dialog'
 import { createSymbolPalette } from './ui/symbol-palette'
 import { createSumPopover } from './ui/sum-popover'
 import { createConverter } from './ui/converter-dialog'
+import { installTableMenu } from './ui/table-menu'
 import type { TableSumOutcome } from './editor/table/outcome'
 
 function commandsFor(app: () => Controller, settingsDialog: HTMLDialogElement): KeyCommands {
@@ -37,24 +38,33 @@ function commandsFor(app: () => Controller, settingsDialog: HTMLDialogElement): 
   }
 }
 
-/** Reports the result of an append/fill outcome as a toast. */
+/** The "(…)" notes on what a sum skipped or assumed. */
+function sumNotes(excluded: number, inferred: number, inserted = 0): string {
+  const notes = [
+    inserted > 0 && `행 ${inserted}개 추가`,
+    inferred > 0 && `단위 없는 ${inferred}칸은 열 단위로 계산`,
+    excluded > 0 && `숫자 아닌 ${excluded}칸 제외`,
+  ].filter(Boolean)
+  return notes.length > 0 ? ` (${notes.join(', ')})` : ''
+}
+
+/** Reports the result of a table-sum outcome as a toast. */
 function reportSum(app: () => Controller, outcome: TableSumOutcome): void {
   switch (outcome.kind) {
     case 'none':
-      app().info('표 안에 커서를 두고 실행하세요')
+      app().info('표 안에 커서를 두거나 셀을 드래그해 선택한 뒤 실행하세요')
       return
     case 'empty':
-      app().info('이 표에서 더할 숫자를 찾지 못했습니다')
+      app().info('계산할 숫자를 찾지 못했습니다')
       return
-    case 'filled':
-      app().info(outcome.excluded ? `합계를 넣었습니다 (단위 없는 ${outcome.excluded}칸 제외)` : '합계를 넣었습니다')
+    case 'placed':
+      app().info(`계산 결과를 넣었습니다${sumNotes(outcome.excluded, outcome.inferred, outcome.inserted)}`)
       return
     case 'appended':
-      app().info(
-        outcome.excluded
-          ? `합계·평균·개수 ${outcome.rows}행 추가 (단위 없는 ${outcome.excluded}칸 제외)`
-          : `합계·평균·개수 ${outcome.rows}행을 추가했습니다`,
-      )
+      app().info(`표 아래 요약 ${outcome.rows}행을 넣었습니다${sumNotes(outcome.excluded, outcome.inferred)}`)
+      return
+    case 'preview':
+      return
   }
 }
 
@@ -78,6 +88,11 @@ async function main(): Promise<void> {
   const sumPopover = createSumPopover(() => reportSum(app, app().tableAppendSummary()))
   document.body.append(sumPopover.element)
   const converter = createConverter()
+  installTableMenu(byId('editor-host'), {
+    sumKind: (kind) => reportSum(app, app().tableSumKind(kind)),
+    appendSummary: () => reportSum(app, app().tableAppendSummary()),
+    convert: () => converter.open(),
+  })
   renderAppBar(appBar, {
     ...commands,
     symbols: () => palette.toggle(),

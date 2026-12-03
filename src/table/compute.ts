@@ -4,31 +4,69 @@ import { formatValue } from './format'
 
 export type SummaryKind = 'sum' | 'avg' | 'count'
 
-const LABEL: Readonly<Record<SummaryKind, string>> = { sum: '합계', avg: '평균', count: '개수' }
-const LABELS: ReadonlySet<string> = new Set(Object.values(LABEL))
+export const SUMMARY_KINDS: readonly SummaryKind[] = ['sum', 'avg', 'count']
+export const LABEL: Readonly<Record<SummaryKind, string>> = { sum: '합계', avg: '평균', count: '개수' }
+const OWN_LABELS: ReadonlySet<string> = new Set(Object.values(LABEL))
 
 /** A table grid including its header row at index 0. */
 export type Grid = readonly (readonly string[])[]
 
-/** True when a row is a previously inserted 합계/평균/개수 row. */
-export function isSummaryRow(row: readonly string[], labelCol = 0): boolean {
-  return LABELS.has((row[labelCol] ?? '').trim())
+// A row whose first filled cell reads like a total ("합계", "총 M/D", "소계",
+// "Total (M/D)"…). A Korean label must be followed by a space/bracket/unit so a
+// name like "총무팀" is not one; an English label must be a whole word with at
+// most an effort-unit tail, so "Summer", "Counter" or "Average Joe" stay data.
+// Literals and bounded quantifiers only, so matching is linear.
+const TOTAL_LABEL =
+  /^(?:(?:합계|소계|총계|총합|총|평균|개수)(?:[\s(:]|[A-Za-z/]*$)|(?:subtotal|total|sum|average|avg|count)(?![A-Za-z])\s?:?\s?(?:\(?m\/?[hdm]\)?)?$)/i
+
+function firstFilled(row: readonly string[]): string {
+  return row.find((cell) => cell.trim() !== '')?.trim() ?? ''
 }
 
-/** How many rows at the end of the grid are summary rows (for in-place update). */
-export function trailingSummaryCount(grid: Grid, labelCol = 0): number {
+/** True when a row is a total/summary row (ours or the document's own), so it
+ *  is never counted as data — summing it again would double the total. */
+export function isSummaryRow(row: readonly string[]): boolean {
+  return TOTAL_LABEL.test(firstFilled(row))
+}
+
+/** Which kind a summary row holds, judged by its label: an average or count
+ *  label, else any total ("총 M/D", "소계"…) is a sum. Null for a data row. */
+export function summaryKindOf(row: readonly string[]): SummaryKind | null {
+  if (!isSummaryRow(row)) return null
+  const label = firstFilled(row)
+  if (/^(?:평균|average|avg)/i.test(label)) return 'avg'
+  if (/^(?:개수|count)/i.test(label)) return 'count'
+  return 'sum'
+}
+
+/** How many rows at the end are summary rows this feature wrote (exact
+ *  합계/평균/개수 label), so a re-run updates them in place. */
+export function trailingOwnCount(grid: Grid, labelCol = 0): number {
   let n = 0
-  for (let row = grid.length - 1; row >= 1 && isSummaryRow(grid[row], labelCol); row -= 1) n += 1
+  for (let row = grid.length - 1; row >= 1 && OWN_LABELS.has((grid[row][labelCol] ?? '').trim()); row -= 1) n += 1
   return n
 }
 
-function columnCells(grid: Grid, col: number, labelCol: number, skipRow?: number): string[] {
+/** Which rows are totals, computed once per run (not once per column). */
+function totalRows(grid: Grid): readonly boolean[] {
+  return grid.map(isSummaryRow)
+}
+
+/** Data cells of one column between two rows (header and total rows skipped). */
+function columnCells(grid: Grid, totals: readonly boolean[], col: number, fromRow = 1, toRow = grid.length): string[] {
   const cells: string[] = []
-  for (let row = 1; row < grid.length; row += 1) {
-    if (row === skipRow || isSummaryRow(grid[row], labelCol)) continue
-    cells.push(grid[row][col] ?? '')
+  for (let row = Math.max(1, fromRow); row < Math.min(toRow, grid.length); row += 1) {
+    if (!totals[row]) cells.push(grid[row][col] ?? '')
   }
   return cells
+}
+
+/** Where values for a range [top, bottom) go: right below it, or onto the
+ *  total row(s) the drag itself ended on, so they are updated, not duplicated. */
+export function placementStart(grid: Grid, top: number, bottom: number): number {
+  let start = bottom
+  while (start - 1 > top && grid[start - 1] && isSummaryRow(grid[start - 1])) start -= 1
+  return start
 }
 
 function valueFor(result: ColumnResult, kind: SummaryKind): string {
@@ -36,40 +74,151 @@ function valueFor(result: ColumnResult, kind: SummaryKind): string {
   return formatValue(kind === 'sum' ? result.sum : result.avg, result.unit)
 }
 
-export interface SummaryRows {
-  readonly rows: string[][]
-  /** Column indexes that contributed a value. */
-  readonly usedColumns: number[]
-  /** Total non-empty cells skipped across all used columns. */
+/** One summary kind's formatted value for each column that had numbers. */
+export interface KindValues {
+  readonly kind: SummaryKind
+  readonly cells: ReadonlyMap<number, string>
+}
+
+export interface RangeResult {
+  readonly values: readonly KindValues[]
+  /** Non-numeric cells skipped. */
   readonly excluded: number
+  /** Unitless numbers read as their column's effort unit. */
+  readonly inferred: number
 }
 
 /**
- * Builds the 합계/평균/개수 rows for a whole table: one row per requested kind,
- * the label in the first column and each numeric column's value in place.
- * Returns null when no column has anything to aggregate.
+ * Aggregates the given columns over rows [fromRow, toRow) — a dragged cell range,
+ * or the cells above an empty target cell. Returns null when no column has a number.
  */
-export function summaryRows(grid: Grid, cfg: EffortConfig, kinds: readonly SummaryKind[], labelCol = 0): SummaryRows | null {
-  const cols = grid[0]?.length ?? 0
+export function rangeSummary(
+  grid: Grid,
+  cols: readonly number[],
+  fromRow: number,
+  toRow: number,
+  cfg: EffortConfig,
+  kinds: readonly SummaryKind[],
+): RangeResult | null {
   const results = new Map<number, ColumnResult>()
+  const totals = totalRows(grid)
   let excluded = 0
-  for (let col = 0; col < cols; col += 1) {
-    const result = aggregateColumn(columnCells(grid, col, labelCol), cfg)
-    if (result) {
-      results.set(col, result)
-      excluded += result.excluded
-    }
+  let inferred = 0
+  for (const col of cols) {
+    const result = aggregateColumn(columnCells(grid, totals, col, fromRow, toRow), cfg)
+    if (!result) continue
+    results.set(col, result)
+    excluded += result.excluded
+    inferred += result.inferred
   }
-  const usedColumns = [...results.keys()].filter((col) => col !== labelCol)
-  if (usedColumns.length === 0) return null
+  if (results.size === 0) return null
+  const values = kinds.map((kind) => ({
+    kind,
+    cells: new Map([...results].map(([col, result]) => [col, valueFor(result, kind)] as const)),
+  }))
+  return { values, excluded, inferred }
+}
 
-  const rows = kinds.map((kind) => {
-    const row = Array.from({ length: cols }, () => '')
-    row[labelCol] = LABEL[kind]
-    for (const col of usedColumns) row[col] = valueFor(results.get(col)!, kind)
-    return row
+/** A write the editor performs: fill cells of an existing row, or insert a row. */
+export type Placement =
+  | { readonly type: 'fill'; readonly row: number; readonly cells: ReadonlyMap<number, string> }
+  | { readonly type: 'insert'; readonly row: number; readonly cells: readonly string[] }
+
+/** A wholly empty row. A row with only a name (e.g. a project with no numbers
+ *  yet) is data, not blank, and is never written into. */
+function isBlank(row: readonly string[]): boolean {
+  return row.every((cell) => cell.trim() === '')
+}
+
+/**
+ * Plans where each kind's values go, walking down from `startRow`:
+ * - a summary row of the same kind (e.g. the table's own "총 M/D" row for a sum)
+ *   is updated in place, so a re-run never stacks duplicates;
+ * - a summary row of another kind is stepped over, never overwritten;
+ * - a blank row is filled (and labelled);
+ * - anything else — a data row, or past the table's end — gets a new labelled
+ *   row inserted there, so data is never overwritten.
+ * With `forceFirst` the first kind fills `startRow` regardless: the empty cell
+ * the user explicitly chose.
+ */
+export function planBelow(
+  grid: Grid,
+  startRow: number,
+  values: readonly KindValues[],
+  forceFirst = false,
+  labelCol = 0,
+): Placement[] {
+  const width = grid[0]?.length ?? 0
+  const work = grid.map((row) => [...row])
+  const plan: Placement[] = []
+  let start = startRow
+
+  const fill = (row: number, cells: ReadonlyMap<number, string>): void => {
+    plan.push({ type: 'fill', row, cells })
+    cells.forEach((text, col) => (work[row][col] = text))
+  }
+
+  values.forEach(({ kind, cells: raw }, index) => {
+    // The label column keeps the row's label; a value written over it would turn
+    // the summary row into data that the next run counts again. Only a lone
+    // label-column value (nothing else selected) is written there.
+    const cells = raw.size > 1 ? new Map([...raw].filter(([col]) => col !== labelCol)) : raw
+    const labelled = cells.has(labelCol) ? cells : new Map([...cells, [labelCol, LABEL[kind]]])
+    if (forceFirst && index === 0 && work[start]) {
+      fill(start, cells)
+      start += 1
+      return
+    }
+
+    // The run of summary rows below the start: update this kind's row wherever
+    // it sits in the run, else add a row after the run.
+    let end = start
+    while (work[end] && isSummaryRow(work[end])) end += 1
+    const own = work.slice(start, end).findIndex((row) => summaryKindOf(row) === kind)
+    if (own >= 0) {
+      fill(start + own, cells)
+    } else if (work[end] && isBlank(work[end])) {
+      fill(end, labelled)
+    } else {
+      const inserted = Array.from({ length: width }, (_unused, col) => labelled.get(col) ?? '')
+      plan.push({ type: 'insert', row: end, cells: inserted })
+      work.splice(end, 0, inserted)
+    }
   })
-  return { rows, usedColumns, excluded }
+  return plan
+}
+
+export interface SummaryUpdate {
+  /** Replacement for the trailing own summary rows (re-run updates in place). */
+  readonly rows: string[][]
+  /** How many trailing rows the new rows replace. */
+  readonly replace: number
+  readonly excluded: number
+  readonly inferred: number
+}
+
+/**
+ * Builds whole-table 합계/평균/개수 rows for the requested kinds. Rows this
+ * feature wrote earlier are updated in place; kinds not requested keep their
+ * existing row, and missing kinds are appended. Returns null when no column
+ * has a number.
+ */
+export function summaryUpdate(grid: Grid, cfg: EffortConfig, kinds: readonly SummaryKind[], labelCol = 0): SummaryUpdate | null {
+  const cols = Array.from({ length: grid[0]?.length ?? 0 }, (_unused, col) => col).filter((col) => col !== labelCol)
+  const range = rangeSummary(grid, cols, 1, grid.length, cfg, kinds)
+  if (!range) return null
+
+  const width = grid[0].length
+  const rowFor = (values: KindValues): string[] =>
+    Array.from({ length: width }, (_unused, col) => (col === labelCol ? LABEL[values.kind] : (values.cells.get(col) ?? '')))
+  const fresh = new Map(range.values.map((values) => [LABEL[values.kind], rowFor(values)] as const))
+
+  const replace = trailingOwnCount(grid, labelCol)
+  const labelOf = (row: readonly string[]): string => (row[labelCol] ?? '').trim()
+  const kept = grid.slice(grid.length - replace).map((row) => fresh.get(labelOf(row)) ?? [...row])
+  const present = new Set(kept.map(labelOf))
+  const added = range.values.filter((values) => !present.has(LABEL[values.kind])).map(rowFor)
+  return { rows: [...kept, ...added], replace, excluded: range.excluded, inferred: range.inferred }
 }
 
 export interface ColumnSummary {
@@ -81,8 +230,8 @@ export interface ColumnSummary {
 }
 
 /** Formatted 합계/평균/개수 for one column (for a read-only preview), or null. */
-export function columnSummary(grid: Grid, col: number, cfg: EffortConfig, labelCol = 0): ColumnSummary | null {
-  const result = aggregateColumn(columnCells(grid, col, labelCol), cfg)
+export function columnSummary(grid: Grid, col: number, cfg: EffortConfig): ColumnSummary | null {
+  const result = aggregateColumn(columnCells(grid, totalRows(grid), col), cfg)
   if (!result) return null
   return {
     header: grid[0]?.[col] ?? '',
@@ -91,17 +240,4 @@ export function columnSummary(grid: Grid, col: number, cfg: EffortConfig, labelC
     count: valueFor(result, 'count'),
     excluded: result.excluded,
   }
-}
-
-export interface CellSum {
-  readonly text: string
-  readonly excluded: number
-}
-
-/** Sum of one column for insertion into a single (empty) target cell, excluding
- *  the header and the target cell itself. Null when nothing can be summed. */
-export function cellSum(grid: Grid, col: number, targetRow: number, cfg: EffortConfig, labelCol = 0): CellSum | null {
-  const result = aggregateColumn(columnCells(grid, col, labelCol, targetRow), cfg)
-  if (!result) return null
-  return { text: valueFor(result, 'sum'), excluded: result.excluded }
 }

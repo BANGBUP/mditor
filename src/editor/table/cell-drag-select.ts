@@ -43,6 +43,12 @@ export function installCellDragSelect(view: EditorView, root: HTMLElement): () =
 
   const onMouseMove = (event: MouseEvent): void => {
     if (!anchor) return
+    // The button was released where we never saw the mouseup (e.g. outside the
+    // window): end the drag instead of letting a plain hover extend the range.
+    if ((event.buttons & 1) === 0) {
+      onMouseUp()
+      return
+    }
     const head = cellAt(view, event.clientX, event.clientY)
     if (!head || head.pos === anchor.pos || !inSameTable(anchor, head)) return
     event.preventDefault()

@@ -13,8 +13,9 @@ export function formatNumber(n: number): string {
   return rounded < 0 ? `-${body}` : body
 }
 
-/** A number with its effort unit (`7 m/d`), or the bare number when plain. */
+/** A number with its effort unit in the uppercase form used in tables
+ *  (`7M/D`), or the bare number when plain. */
 export function formatValue(value: number, unit: EffortUnit | null): string {
   const text = formatNumber(value)
-  return unit ? `${text} m/${unit}` : text
+  return unit ? `${text}M/${unit.toUpperCase()}` : text
 }

@@ -32,8 +32,8 @@ describe('formatNumber', () => {
 
 describe('formatValue', () => {
   it('appends the effort unit', () => {
-    expect(formatValue(7, 'd')).toBe('7 m/d')
-    expect(formatValue(1.12, 'm')).toBe('1.12 m/m')
+    expect(formatValue(7, 'd')).toBe('7M/D')
+    expect(formatValue(1.12, 'm')).toBe('1.12M/M')
   })
 
   it('leaves plain numbers unadorned', () => {

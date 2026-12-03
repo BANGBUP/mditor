@@ -42,7 +42,8 @@ export function tableAround(lines: readonly string[], cursorLine: number): Markd
   return { start, end, grid }
 }
 
-/** Renders one row of cells as a GFM table line. */
+/** Renders one row of cells as a GFM table line. A `|` inside a cell (unescaped
+ *  by splitRow on the way in) is escaped again so the row keeps its columns. */
 export function rowToMarkdown(cells: readonly string[]): string {
-  return `| ${cells.join(' | ')} |`
+  return `| ${cells.map((cell) => cell.replace(/\|/g, '\\|')).join(' | ')} |`
 }

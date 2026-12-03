@@ -1,36 +1,45 @@
-import type { Node as ProseNode } from '@milkdown/kit/prose/model'
+import type { Node as ProseNode, Schema } from '@milkdown/kit/prose/model'
+import type { Transaction } from '@milkdown/kit/prose/state'
+import { CellSelection, isInTable, selectedRect } from '@milkdown/kit/prose/tables'
 import type { EditorView } from '@milkdown/kit/prose/view'
-import { cellSum, columnSummary, summaryRows, trailingSummaryCount, type Grid, type SummaryKind } from '../../table/compute'
+import {
+  columnSummary,
+  placementStart,
+  planBelow,
+  rangeSummary,
+  summaryUpdate,
+  type Grid,
+  type Placement,
+  type SummaryKind,
+} from '../../table/compute'
 import type { EffortConfig } from '../../table/effort'
-import type { TableSumOutcome } from './outcome'
+import type { FilledCellAction, TableSumOutcome } from './outcome'
 
 interface TableContext {
   readonly table: ProseNode
-  readonly tableStart: number
-  readonly rowIndex: number
-  readonly colIndex: number
-  readonly rangeSelected: boolean
+  /** Document position just before the table node. */
+  readonly tablePos: number
+  readonly left: number
+  readonly right: number
+  readonly top: number
+  readonly bottom: number
+  /** A dragged range of more than one cell. */
+  readonly range: boolean
 }
 
 function findTable(view: EditorView): TableContext | null {
-  const { selection } = view.state
-  const $from = selection.$from
-  let depth = $from.depth
-  while (depth > 0 && $from.node(depth).type.name !== 'table') depth -= 1
-  const table = $from.node(depth)
-  if (table.type.name !== 'table') return null
-  // A drag across cells is a prosemirror-tables CellSelection (carries $anchorCell).
-  // A single selected cell has anchor === head, so treat only a multi-cell span
-  // as a range; a lone cell falls through to the empty-cell / preview behaviour.
-  const cellSel = selection as unknown as { $anchorCell?: { pos: number }; $headCell?: { pos: number } }
-  const rangeSelected =
-    cellSel.$anchorCell !== undefined && cellSel.$headCell !== undefined && cellSel.$anchorCell.pos !== cellSel.$headCell.pos
+  const { state } = view
+  if (!isInTable(state)) return null
+  const rect = selectedRect(state)
+  const cells = (rect.right - rect.left) * (rect.bottom - rect.top)
   return {
-    table,
-    tableStart: $from.before(depth),
-    rowIndex: $from.index(depth),
-    colIndex: depth + 1 <= $from.depth ? $from.index(depth + 1) : 0,
-    rangeSelected,
+    table: rect.table,
+    tablePos: rect.tableStart - 1,
+    left: rect.left,
+    right: rect.right,
+    top: rect.top,
+    bottom: rect.bottom,
+    range: state.selection instanceof CellSelection && cells > 1,
   }
 }
 
@@ -44,59 +53,129 @@ function toGrid(table: ProseNode): Grid {
   return rows
 }
 
-/** Writes the summary rows, replacing any summary rows already at the table's
- *  end so a re-run updates them in place instead of stacking duplicates. */
-function writeRows(view: EditorView, ctx: TableContext, newRows: readonly string[][], replaceTrailing: number): void {
-  const { schema } = view.state
-  const rowType = schema.nodes.table_row
-  const cellType = schema.nodes.table_cell
-  const paraType = schema.nodes.paragraph
-  if (!rowType || !cellType || !paraType) throw new Error('이 표 형식에는 합계를 추가할 수 없습니다')
-
-  const makeCell = (text: string): ProseNode =>
-    cellType.createChecked(null, text ? paraType.createChecked(null, schema.text(text)) : paraType.createChecked())
-  const rowNodes = newRows.map((cells) => rowType.createChecked(null, cells.map(makeCell)))
-
-  const { table, tableStart } = ctx
-  const firstReplaced = table.childCount - replaceTrailing
-  let from = tableStart + 1
-  for (let i = 0; i < firstReplaced; i += 1) from += table.child(i).nodeSize
-  const to = tableStart + table.nodeSize - 1
-  view.dispatch(view.state.tr.replaceWith(from, to, rowNodes).scrollIntoView())
+function nodeTypes(schema: Schema) {
+  const { table_row: row, table_cell: cell, paragraph } = schema.nodes
+  if (!row || !cell || !paragraph) throw new Error('이 표 형식에는 합계를 넣을 수 없습니다')
+  const para = (text: string): ProseNode => (text ? paragraph.createChecked(null, schema.text(text)) : paragraph.createChecked())
+  return { row, cell, para }
 }
 
-/** Appends (or updates) the whole-table summary rows for every numeric column. */
+/** Position of row `r` (and of its cell `c`) inside the table at `tablePos`. */
+function rowPos(table: ProseNode, tablePos: number, r: number): number {
+  let pos = tablePos + 1
+  for (let i = 0; i < r; i += 1) pos += table.child(i).nodeSize
+  return pos
+}
+
+function cellPos(table: ProseNode, tablePos: number, r: number, c: number): number {
+  const row = table.child(r)
+  let pos = rowPos(table, tablePos, r) + 1
+  for (let j = 0; j < c; j += 1) pos += row.child(j).nodeSize
+  return pos
+}
+
+/** Applies a placement plan in one transaction; GFM tables have no merged cells,
+ *  so a grid column index is the cell's child index. */
+function applyPlan(view: EditorView, tablePos: number, plan: readonly Placement[]): Transaction {
+  const types = nodeTypes(view.state.schema)
+  const tr = view.state.tr
+  const tableNow = (): ProseNode => {
+    const node = tr.doc.nodeAt(tablePos)
+    if (!node) throw new Error('표를 찾지 못했습니다')
+    return node
+  }
+
+  for (const step of plan) {
+    if (step.type === 'fill') {
+      step.cells.forEach((text, col) => {
+        const table = tableNow()
+        const pos = cellPos(table, tablePos, step.row, col)
+        const cell = table.child(step.row).child(col)
+        tr.replaceWith(pos + 1, pos + cell.nodeSize - 1, types.para(text))
+      })
+    } else {
+      const table = tableNow()
+      // New cells take the alignment of the data row above so the column stays aligned.
+      const aboveIndex = step.row - 1
+      const above = aboveIndex >= 1 && aboveIndex < table.childCount ? table.child(aboveIndex) : null
+      const cells = step.cells.map((text, col) =>
+        types.cell.createChecked(above && col < above.childCount ? above.child(col).attrs : null, types.para(text)),
+      )
+      const at = step.row >= table.childCount ? tablePos + table.nodeSize - 1 : rowPos(table, tablePos, step.row)
+      tr.insert(at, types.row.createChecked(null, cells))
+    }
+  }
+  return tr
+}
+
+function placed(view: EditorView, ctx: TableContext, plan: readonly Placement[], excluded: number, inferred: number): TableSumOutcome {
+  view.dispatch(applyPlan(view, ctx.tablePos, plan).scrollIntoView())
+  const inserted = plan.filter((step) => step.type === 'insert').length
+  return { kind: 'placed', filled: plan.length - inserted, inserted, excluded, inferred }
+}
+
+/** Writes (or updates) whole-table summary rows for the given kinds at the end. */
 export function appendTableSummary(view: EditorView, cfg: EffortConfig, kinds: readonly SummaryKind[]): TableSumOutcome {
   const ctx = findTable(view)
   if (!ctx) return { kind: 'none' }
   const grid = toGrid(ctx.table)
-  const out = summaryRows(grid, cfg, kinds)
-  if (!out) return { kind: 'empty' }
-  writeRows(view, ctx, out.rows, trailingSummaryCount(grid))
-  return { kind: 'appended', rows: out.rows.length, excluded: out.excluded }
+  const update = summaryUpdate(grid, cfg, kinds)
+  if (!update) return { kind: 'empty' }
+
+  const types = nodeTypes(view.state.schema)
+  const firstReplaced = ctx.table.childCount - update.replace
+  const unchanged = (cells: readonly string[], i: number): boolean =>
+    i < update.replace && cells.join('\u0000') === grid[firstReplaced + i].join('\u0000')
+  // A kept row the update did not change reuses its node, so its formatting and
+  // alignment survive; only rewritten or new rows are rebuilt from text.
+  const rowNodes = update.rows.map((cells, i) =>
+    unchanged(cells, i)
+      ? ctx.table.child(firstReplaced + i)
+      : types.row.createChecked(null, cells.map((t) => types.cell.createChecked(null, types.para(t)))),
+  )
+  const from = rowPos(ctx.table, ctx.tablePos, firstReplaced)
+  const to = ctx.tablePos + ctx.table.nodeSize - 1
+  view.dispatch(view.state.tr.replaceWith(from, to, rowNodes).scrollIntoView())
+  return { kind: 'appended', rows: update.rows.length, excluded: update.excluded, inferred: update.inferred }
 }
 
 /**
- * Runs "표 합계" in the WYSIWYG editor. A selected cell range (when the table
- * plugin reports one) appends summary rows; an empty cell receives its column's
- * total; any other in-cell cursor yields a preview (whose popover offers the
- * append action, since Crepe does not reliably expose a cell-range selection).
+ * Runs "표 합계" in the WYSIWYG editor with the given kinds:
+ * - a dragged cell range: each selected column's values over the selection go
+ *   into the row(s) right below it (a blank or total row is filled, otherwise a
+ *   row is inserted — data rows are never overwritten);
+ * - the cursor in an empty cell: the column's values above it fill that cell
+ *   (further kinds go below it);
+ * - the cursor in a filled cell: a preview of the column, or (from the context
+ *   menu) a summary row at the table's end.
  */
-export function runTableSum(view: EditorView, cfg: EffortConfig, kinds: readonly SummaryKind[]): TableSumOutcome {
+export function runTableSum(
+  view: EditorView,
+  cfg: EffortConfig,
+  kinds: readonly SummaryKind[],
+  onFilledCell: FilledCellAction = 'preview',
+): TableSumOutcome {
   const ctx = findTable(view)
   if (!ctx) return { kind: 'none' }
-  if (ctx.rangeSelected) return appendTableSummary(view, cfg, kinds)
-
   const grid = toGrid(ctx.table)
-  const cellText = grid[ctx.rowIndex]?.[ctx.colIndex] ?? ''
-  if (ctx.rowIndex >= 1 && cellText.trim() === '') {
-    const sum = cellSum(grid, ctx.colIndex, ctx.rowIndex, cfg)
-    if (!sum) return { kind: 'empty' }
-    view.dispatch(view.state.tr.insertText(sum.text).scrollIntoView())
-    return { kind: 'filled', excluded: sum.excluded }
+
+  if (ctx.range) {
+    const cols = Array.from({ length: ctx.right - ctx.left }, (_unused, i) => ctx.left + i)
+    const result = rangeSummary(grid, cols, ctx.top, ctx.bottom, cfg, kinds)
+    if (!result) return { kind: 'empty' }
+    const start = placementStart(grid, ctx.top, ctx.bottom)
+    return placed(view, ctx, planBelow(grid, start, result.values), result.excluded, result.inferred)
   }
 
-  const column = columnSummary(grid, ctx.colIndex, cfg)
+  const { top: row, left: col } = ctx
+  if (row >= 1 && (grid[row]?.[col] ?? '').trim() === '') {
+    const result = rangeSummary(grid, [col], 1, row, cfg, kinds)
+    if (!result) return { kind: 'empty' }
+    return placed(view, ctx, planBelow(grid, row, result.values, true), result.excluded, result.inferred)
+  }
+
+  if (onFilledCell === 'append') return appendTableSummary(view, cfg, kinds)
+  const column = columnSummary(grid, col, cfg)
   if (!column) return { kind: 'empty' }
   return { kind: 'preview', column, excluded: column.excluded }
 }

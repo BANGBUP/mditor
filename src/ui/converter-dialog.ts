@@ -4,9 +4,9 @@ import { formatNumber } from '../table/format'
 import { h } from './dom'
 
 const UNITS: readonly { value: EffortUnit; label: string }[] = [
-  { value: 'h', label: 'm/h (시간)' },
-  { value: 'd', label: 'm/d (일)' },
-  { value: 'm', label: 'm/m (월)' },
+  { value: 'h', label: 'M/H (시간)' },
+  { value: 'd', label: 'M/D (일)' },
+  { value: 'm', label: 'M/M (월)' },
 ]
 
 export interface Converter {
@@ -33,7 +33,7 @@ export function createConverter(): Converter {
     const hours = toHours({ value, unit: unit.value as EffortUnit }, cfg)
     out.replaceChildren(
       ...UNITS.map((u) =>
-        h('div', { class: 'conv-row' }, h('span', { class: 'conv-eq' }, `= ${formatNumber(fromHours(hours, u.value, cfg))}`), h('span', { class: 'conv-u' }, `m/${u.value}`)),
+        h('div', { class: 'conv-row' }, h('span', { class: 'conv-eq' }, `= ${formatNumber(fromHours(hours, u.value, cfg))}`), h('span', { class: 'conv-u' }, `M/${u.value.toUpperCase()}`)),
       ),
       h('p', { class: 'muted' }, `기준: 1일 = ${formatNumber(cfg.hoursPerDay)}h, 1월 = ${formatNumber(cfg.daysPerMonth)}일 (설정에서 변경)`),
     )

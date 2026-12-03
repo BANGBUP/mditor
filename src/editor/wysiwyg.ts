@@ -91,7 +91,7 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
       view.dispatch(view.state.tr.insertText(text).scrollIntoView())
       focusEditor()
     },
-    tableSum: (config, kinds) => (view ? runTableSum(view, config, kinds) : { kind: 'none' }),
+    tableSum: (config, kinds, onFilledCell) => (view ? runTableSum(view, config, kinds, onFilledCell) : { kind: 'none' }),
     tableAppendSummary: (config, kinds) => (view ? appendTableSummary(view, config, kinds) : { kind: 'none' }),
     getScroll: () => getScrollFraction(options.scroller),
     setScroll: (f) => setScrollFraction(options.scroller, f),

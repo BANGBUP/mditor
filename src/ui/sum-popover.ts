@@ -19,7 +19,7 @@ export function createSumPopover(onAppend: () => void): SumPopover {
   const appendBtn = h(
     'button',
     { type: 'button', class: 'sum-append', onclick: () => { instance.close(); onAppend() } },
-    '표 아래 합계·평균·개수 행 추가/갱신',
+    '표 아래 요약 행 추가/갱신 (설정한 항목)',
   )
   const panel = h(
     'div',

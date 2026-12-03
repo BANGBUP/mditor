@@ -45,5 +45,6 @@ describe('tableAround — escaped pipes', () => {
 describe('rowToMarkdown', () => {
   it('wraps cells in pipes', () => {
     expect(rowToMarkdown(['합계', '5 m/d', ''])).toBe('| 합계 | 5 m/d |  |')
+    expect(rowToMarkdown(['평균', 'a|b'])).toBe('| 평균 | a\\|b |')
   })
 })

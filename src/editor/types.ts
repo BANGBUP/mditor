@@ -1,6 +1,7 @@
 import type { EffortConfig } from '../table/effort'
 import type { SummaryKind } from '../table/compute'
 import type { FilledCellAction, TableSumOutcome } from './table/outcome'
+import type { TableEdit } from './table/structure'
 
 /** Common surface of the WYSIWYG and source editors. */
 export interface EditorHandle {
@@ -13,6 +14,12 @@ export interface EditorHandle {
   tableSum(config: EffortConfig, kinds: readonly SummaryKind[], onFilledCell?: FilledCellAction): TableSumOutcome
   /** Appends/updates the table's summary rows for every numeric column. */
   tableAppendSummary(config: EffortConfig, kinds: readonly SummaryKind[]): TableSumOutcome
+  /** Row/column edits allowed at the current selection (none outside a table). */
+  tableEdits(): ReadonlySet<TableEdit>
+  /** Adds or deletes rows/columns at the selection; false when not allowed there. */
+  tableEdit(edit: TableEdit): boolean
+  /** Moves the caret to the table cell at a screen point (right-click target). */
+  selectCellAt(x: number, y: number): void
   /** Scroll position as a fraction 0..1, to keep the place across reloads. */
   getScroll(): number
   setScroll(fraction: number): void

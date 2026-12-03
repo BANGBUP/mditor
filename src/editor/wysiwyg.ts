@@ -9,6 +9,7 @@ import { installFind } from './find/find-controller'
 import { installTooltips } from './tooltips'
 import { appendTableSummary, runTableSum } from './table/prosemirror-table'
 import { installCellDragSelect } from './table/cell-drag-select'
+import { applyTableEdit, selectCellAt, tableEditsAt } from './table/structure'
 import { installTablePaste } from './table/paste-tables'
 import type { ImageResolver } from '../clipboard/inline-images'
 import { createFindBar } from '../ui/find-bar'
@@ -93,6 +94,15 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
     },
     tableSum: (config, kinds, onFilledCell) => (view ? runTableSum(view, config, kinds, onFilledCell) : { kind: 'none' }),
     tableAppendSummary: (config, kinds) => (view ? appendTableSummary(view, config, kinds) : { kind: 'none' }),
+    tableEdits: () => (view ? tableEditsAt(view.state) : new Set()),
+    tableEdit: (edit) => {
+      if (!view || !applyTableEdit(view, edit)) return false
+      focusEditor()
+      return true
+    },
+    selectCellAt: (x, y) => {
+      if (view) selectCellAt(view, x, y)
+    },
     getScroll: () => getScrollFraction(options.scroller),
     setScroll: (f) => setScrollFraction(options.scroller, f),
     destroy: async () => {

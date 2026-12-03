@@ -501,10 +501,15 @@ body {
   cursor: pointer;
 }
 
-.table-menu-item:hover,
+.table-menu-item:hover:not([aria-disabled]),
 .table-menu-item:focus-visible {
   background: var(--cell-selected-bg);
   outline: none;
+}
+
+.table-menu-item[aria-disabled] {
+  opacity: 0.4;
+  cursor: default;
 }
 
 .table-menu-hint {

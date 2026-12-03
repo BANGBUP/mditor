@@ -10,6 +10,7 @@ import { documentImageResolver, imageUrl, selectionImageResolver, storeImage } f
 import { loadEffortConfig, loadSumKinds } from '../table/config'
 import type { SummaryKind } from '../table/compute'
 import type { TableSumOutcome } from '../editor/table/outcome'
+import type { TableEdit } from '../editor/table/structure'
 
 export interface ControllerDom {
   readonly host: HTMLElement
@@ -327,6 +328,22 @@ export function createController(dom: ControllerDom) {
     /** Whole-table summary rows; the enabled kinds unless given. */
     tableAppendSummary: (kinds?: readonly SummaryKind[]): TableSumOutcome =>
       runSum((e) => e.tableAppendSummary(loadEffortConfig(), kinds ?? loadSumKinds())),
+    /** Row/column edits allowed where the caret/selection is. */
+    tableEdits: (): ReadonlySet<TableEdit> => editor?.tableEdits() ?? new Set(),
+    tableEdit: (edit: TableEdit): void => {
+      try {
+        if (editor && !editor.tableEdit(edit)) toast(dom.toast, '여기서는 할 수 없습니다 (머리글 행·마지막 행/열은 유지)')
+      } catch (error) {
+        report(error)
+      }
+    },
+    selectCellAt: (x: number, y: number): void => {
+      try {
+        editor?.selectCellAt(x, y)
+      } catch (error) {
+        report(error)
+      }
+    },
     getSettings: () => settings,
     getLocation: () => location,
     getDocPath: () => doc.path,

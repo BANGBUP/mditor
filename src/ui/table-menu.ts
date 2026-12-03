@@ -1,5 +1,6 @@
 import { h } from './dom'
 import { LABEL, SUMMARY_KINDS, type SummaryKind } from '../table/compute'
+import type { TableEdit } from '../editor/table/structure'
 
 export interface TableMenuActions {
   /** Computes one kind for the current context (range / empty cell / filled cell). */
@@ -7,7 +8,21 @@ export interface TableMenuActions {
   /** Adds or updates whole-table summary rows for the kinds enabled in settings. */
   readonly appendSummary: () => void
   readonly convert: () => void
+  /** Row/column edits allowed at the current selection. */
+  readonly edits: () => ReadonlySet<TableEdit>
+  readonly edit: (edit: TableEdit) => void
+  /** Moves the caret into the cell at a screen point. */
+  readonly selectCellAt: (x: number, y: number) => void
 }
+
+const EDIT_ITEMS: readonly (readonly [TableEdit, string, string])[] = [
+  ['rowAbove', '위에 행 추가', ''],
+  ['rowBelow', '아래에 행 추가', ''],
+  ['colLeft', '왼쪽에 열 추가', ''],
+  ['colRight', '오른쪽에 열 추가', ''],
+  ['deleteRows', '행 삭제', '선택한 행 모두'],
+  ['deleteCols', '열 삭제', '선택한 열 모두'],
+]
 
 /** Table cells of the WYSIWYG editor (source mode and code blocks are excluded). */
 const CELL = '.ProseMirror td, .ProseMirror th'
@@ -19,8 +34,8 @@ function cellOf(target: EventTarget | null): Element | null {
 /**
  * Right-click inside a table opens a table menu instead of the browser's.
  * A right-button press on an already selected cell is swallowed so the dragged
- * range survives (the browser would otherwise collapse it to a caret); a press
- * elsewhere moves the caret as usual, so the menu acts on the clicked cell.
+ * range survives (the browser would otherwise collapse it to a caret); on any
+ * other cell the caret is moved there, so the menu acts on the clicked cell.
  * Returns a teardown.
  */
 export function installTableMenu(host: HTMLElement, actions: TableMenuActions): () => void {
@@ -32,14 +47,17 @@ export function installTableMenu(host: HTMLElement, actions: TableMenuActions): 
     menu.replaceChildren()
   }
 
-  const item = (label: string, hint: string, run: () => void): HTMLButtonElement => {
-    const button = h('button', { type: 'button', role: 'menuitem', class: 'table-menu-item' },
+  const item = (label: string, hint: string, run: () => void, enabled = true): HTMLButtonElement => {
+    // aria-disabled rather than `disabled`: a disabled button gets no mousedown,
+    // so the focus guard below would not run and the editor would lose focus.
+    const button = h('button', { type: 'button', role: 'menuitem', class: 'table-menu-item', ...(enabled ? {} : { 'aria-disabled': 'true' }) },
       h('span', {}, label),
       h('span', { class: 'table-menu-hint' }, hint),
     ) as HTMLButtonElement
     // Keep the editor's (cell) selection: never take focus on press.
     button.addEventListener('mousedown', (event) => event.preventDefault())
     button.addEventListener('click', () => {
+      if (!enabled) return
       close()
       run()
     })
@@ -47,7 +65,14 @@ export function installTableMenu(host: HTMLElement, actions: TableMenuActions): 
   }
 
   const open = (x: number, y: number): void => {
+    const allowed = actions.edits()
+    const editItem = ([edit, label, hint]: readonly [TableEdit, string, string]): HTMLButtonElement =>
+      item(label, hint, () => actions.edit(edit), allowed.has(edit))
     menu.replaceChildren(
+      ...EDIT_ITEMS.slice(0, 4).map(editItem),
+      h('hr', { class: 'table-menu-sep' }),
+      ...EDIT_ITEMS.slice(4).map(editItem),
+      h('hr', { class: 'table-menu-sep' }),
       ...SUMMARY_KINDS.map((kind) => item(LABEL[kind], '선택 범위 아래 · 빈 칸', () => actions.sumKind(kind))),
       h('hr', { class: 'table-menu-sep' }),
       item('표 아래 요약 행', '설정한 항목으로 추가/갱신', actions.appendSummary),
@@ -67,8 +92,12 @@ export function installTableMenu(host: HTMLElement, actions: TableMenuActions): 
     }
   }
   const onContextMenu = (event: MouseEvent): void => {
-    if (!cellOf(event.target)) return
+    const cell = cellOf(event.target)
+    if (!cell) return
     event.preventDefault()
+    // Not every browser moves the caret on a right-click (Firefox does not), so
+    // put it in the clicked cell ourselves; a selected range is left as it is.
+    if (!cell.classList.contains('selectedCell')) actions.selectCellAt(event.clientX, event.clientY)
     open(event.clientX, event.clientY)
   }
   const onOutside = (event: Event): void => {

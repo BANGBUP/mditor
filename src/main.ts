@@ -92,6 +92,9 @@ async function main(): Promise<void> {
     sumKind: (kind) => reportSum(app, app().tableSumKind(kind)),
     appendSummary: () => reportSum(app, app().tableAppendSummary()),
     convert: () => converter.open(),
+    edits: () => app().tableEdits(),
+    edit: (edit) => app().tableEdit(edit),
+    selectCellAt: (x, y) => app().selectCellAt(x, y),
   })
   renderAppBar(appBar, {
     ...commands,

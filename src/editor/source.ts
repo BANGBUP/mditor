@@ -48,6 +48,10 @@ export async function createSource(options: SourceOptions): Promise<EditorHandle
     },
     tableSum: (config, kinds) => runSourceTableSum(view, config, kinds),
     tableAppendSummary: (config, kinds) => runSourceTableSum(view, config, kinds),
+    // Row/column editing is a WYSIWYG feature; in source mode edit the text.
+    tableEdits: () => new Set(),
+    tableEdit: () => false,
+    selectCellAt: () => {},
     getScroll: () => getScrollFraction(view.scrollDOM),
     setScroll: (f) => setScrollFraction(view.scrollDOM, f),
     destroy: async () => {

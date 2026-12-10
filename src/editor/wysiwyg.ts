@@ -1,5 +1,9 @@
 import { Crepe } from '@milkdown/crepe'
-import { editorViewCtx } from '@milkdown/kit/core'
+import { editorViewCtx, parserCtx, remarkStringifyOptionsCtx } from '@milkdown/kit/core'
+import { installMarkdownPaste, type MarkdownParser } from './markdown-paste'
+import { $remark } from '@milkdown/kit/utils'
+import { breakHandler, cellBrToBreak } from './table/cell-breaks'
+import { installCellEnter } from './table/cell-enter'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { oneDark } from '@codemirror/theme-one-dark'
 import type { EditorHandle, EditorOptions } from './types'
@@ -56,6 +60,17 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
     },
   })
 
+  // A line break inside a table cell is `<br>` in markdown: read it as a real
+  // break (not literal text) and write it back as `<br>` (not a space).
+  crepe.editor
+    .config((ctx) => {
+      ctx.update(remarkStringifyOptionsCtx, (prev) => ({
+        ...prev,
+        handlers: { ...prev.handlers, break: breakHandler },
+      }))
+    })
+    .use($remark('cellBrToBreak', () => cellBrToBreak))
+
   crepe.on((listener) => {
     listener.markdownUpdated((_ctx, markdown) => options.onChange(markdown))
   })
@@ -81,6 +96,9 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
   const find = view ? setUpFind(view, options.root, focusEditor) : null
   const removeCellDrag = view ? installCellDragSelect(view, options.root) : () => {}
   const removeTablePaste = view ? installTablePaste(view, options.root, options.onError) : () => {}
+  const removeCellEnter = view ? installCellEnter(view, options.root) : () => {}
+  // Registered after the table paste, so a table paste is handled there first.
+  const removeMarkdownPaste = view ? installMarkdownPaste(view, options.root, markdownParser(crepe), options.onError) : () => {}
 
   return {
     getMarkdown: () => crepe.getMarkdown(),
@@ -110,11 +128,18 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
       removeTooltips()
       removeCellDrag()
       removeTablePaste()
+      removeCellEnter()
+      removeMarkdownPaste()
       find?.remove()
       await crepe.destroy()
       options.root.replaceChildren()
     },
   }
+}
+
+/** Milkdown's markdown parser, read when a paste needs it. */
+function markdownParser(crepe: Crepe): MarkdownParser {
+  return (markdown) => crepe.editor.action((ctx) => ctx.get(parserCtx))(markdown)
 }
 
 /** Installs the find bar and its Ctrl+F / Esc bindings; returns a teardown. */

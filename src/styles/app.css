@@ -523,6 +523,26 @@ body {
   border-top: 1px solid var(--bar-border);
 }
 
+.paste-chip {
+  position: fixed;
+  z-index: 60;
+  padding: 4px 10px;
+  background: var(--bar-bg);
+  color: var(--bar-fg);
+  border: 1px solid var(--bar-border);
+  border-radius: 999px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.paste-chip:hover,
+.paste-chip:focus-visible {
+  background: var(--cell-selected-bg);
+  outline: none;
+}
+
 .sum-head {
   display: flex;
   align-items: center;

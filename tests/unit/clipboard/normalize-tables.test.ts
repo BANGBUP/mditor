@@ -41,11 +41,18 @@ describe('normalizeTables', () => {
     ])
   })
 
-  it('flattens multi-paragraph and <br> cell content to one line', () => {
-    const html = '<table><tr><td><p>운영</p><p>모니터링</p></td><td>a<br>b</td></tr></table>'
-    const rows = grid(normalizeTables(html))
-    expect(rows[0][0]).toBe('운영 모니터링')
-    expect(rows[0][1]).toBe('a b')
+  it('keeps the lines of multi-paragraph and <br> cells as line breaks', () => {
+    const html =
+      '<table><tr><td><p>운영</p><p>모니터링</p></td><td>a<br>b</td><td><ul><li>x</li><li>y  z</li></ul><p></p></td></tr></table>'
+    const doc = new DOMParser().parseFromString(normalizeTables(html), 'text/html')
+    const cells = Array.from(doc.querySelectorAll('th,td')).map((c) => c.innerHTML)
+    expect(cells).toEqual(['운영<br>모니터링', 'a<br>b', 'x<br>y z'])
+  })
+
+  it('keeps line breaks through the markdown conversion as <br>', async () => {
+    const { htmlToMarkdown } = await import('../../../src/clipboard/html-to-markdown')
+    const md = htmlToMarkdown('<table><tr><th>a</th><th>b</th></tr><tr><td>x<br>y</td><td><p>p1</p><p>p2</p></td></tr></table>')
+    expect(md.split('\n')).toEqual(['| a | b |', '| - | - |', '| x<br>y | p1<br>p2 |'])
   })
 
   it('bounds a crafted huge colspan/rowspan instead of blowing up', () => {

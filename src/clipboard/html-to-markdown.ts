@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm'
 import remarkStringify from 'remark-stringify'
 import { unified } from 'unified'
 import { normalizeTables } from './normalize-tables'
+import { breakHandler } from '../editor/table/cell-breaks'
 
 // Parses pasted HTML (e.g. copied from Confluence) and serialises it to GFM
 // markdown. rehype-parse never executes scripts, and unknown wrappers collapse
@@ -12,7 +13,8 @@ const processor = unified()
   .use(rehypeParse, { fragment: true })
   .use(rehypeRemark)
   .use(remarkGfm, { tablePipeAlign: false })
-  .use(remarkStringify, { bullet: '-', fences: true, rule: '-' })
+  // A line break inside a table cell is written as `<br>` (the editor reads it back as a break).
+  .use(remarkStringify, { bullet: '-', fences: true, rule: '-', handlers: { break: breakHandler } })
 
 export function htmlToMarkdown(html: string): string {
   if (html.trim() === '') return ''

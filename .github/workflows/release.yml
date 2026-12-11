@@ -52,11 +52,18 @@ jobs:
             dist-portable/mditor.exe
             dist-portable/mditor.html
           body: |
-            설치 없이 실행하는 WYSIWYG 마크다운 편집기. 두 가지로 제공합니다.
+            Single-file WYSIWYG Markdown editor, no install. ▶ Try it: https://bangbup.github.io/mditor/
 
-            **mditor.exe** — Windows 네이티브(약 5.4MB). 받아서 바로 실행(설치 불필요).
-            서명되지 않은 실행 파일이라 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있습니다 → **추가 정보 → 실행**.
+            **mditor.html** — one HTML file. Double-click to open in Edge/Chrome; nothing to install or execute.
+            **mditor.exe** — native Windows app (~5.5 MB), no install. It is unsigned, so SmartScreen may warn on first launch → **More info → Run anyway**.
+
+            ---
+
+            설치 없이 실행하는 단일 파일 WYSIWYG 마크다운 편집기. ▶ 바로 써 보기: https://bangbup.github.io/mditor/
 
             **mditor.html** — 단일 HTML 파일. 브라우저(Edge·Chrome)에서 더블클릭하면 바로 실행됩니다.
-            설치·실행 파일이 필요 없어, exe 반입이 막힌 폐쇄망에도 메일 등으로 전달해 쓸 수 있습니다.
+            설치·실행 파일이 필요 없어, 설치나 exe 실행이 막힌 환경에도 파일 하나로 전달해 쓸 수 있습니다.
             열기/저장은 File System Access를 지원하는 브라우저에서는 로컬 파일에 바로, 그 밖에는 파일 선택·내려받기로 동작합니다.
+
+            **mditor.exe** — Windows 네이티브(약 5.5MB). 받아서 바로 실행(설치 불필요).
+            서명되지 않은 실행 파일이라 처음 실행 시 Windows SmartScreen 경고가 뜰 수 있습니다 → **추가 정보 → 실행**.

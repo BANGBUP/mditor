@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 type Child = Node | string | null | undefined | false
 
 /** Builds DOM without innerHTML (document text never reaches an HTML parser here). */
@@ -20,6 +22,6 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 
 export function byId<T extends HTMLElement>(id: string): T {
   const node = document.getElementById(id)
-  if (!node) throw new Error(`#${id} 요소가 없습니다`)
+  if (!node) throw new Error(t().dom.missingElement(id))
   return node as T
 }

@@ -1,12 +1,24 @@
 import { aggregateColumn, type ColumnResult } from './aggregate'
 import type { EffortConfig } from './effort'
 import { formatValue } from './format'
+import { MESSAGES, t, type Messages } from '../i18n'
 
 export type SummaryKind = 'sum' | 'avg' | 'count'
 
 export const SUMMARY_KINDS: readonly SummaryKind[] = ['sum', 'avg', 'count']
-export const LABEL: Readonly<Record<SummaryKind, string>> = { sum: '합계', avg: '평균', count: '개수' }
-const OWN_LABELS: ReadonlySet<string> = new Set(Object.values(LABEL))
+/** The label written into a summary row of `kind`, in the UI language. */
+export function summaryLabel(kind: SummaryKind): string {
+  return t().table.kinds[kind]
+}
+
+/** Summary labels this app writes → their kind: the current UI language's,
+ *  plus Korean (the original labels), so a Korean document is still updated in
+ *  place in the English UI, while an English "Count" row typed by hand in the
+ *  Korean UI stays data. */
+function ownLabels(): ReadonlyMap<string, SummaryKind> {
+  const labelsOf = (messages: Messages) => SUMMARY_KINDS.map((kind) => [messages.table.kinds[kind], kind] as const)
+  return new Map([...labelsOf(MESSAGES.ko), ...labelsOf(t())])
+}
 
 /** A table grid including its header row at index 0. */
 export type Grid = readonly (readonly string[])[]
@@ -42,8 +54,9 @@ export function summaryKindOf(row: readonly string[]): SummaryKind | null {
 /** How many rows at the end are summary rows this feature wrote (exact
  *  합계/평균/개수 label), so a re-run updates them in place. */
 export function trailingOwnCount(grid: Grid, labelCol = 0): number {
+  const own = ownLabels()
   let n = 0
-  for (let row = grid.length - 1; row >= 1 && OWN_LABELS.has((grid[row][labelCol] ?? '').trim()); row -= 1) n += 1
+  for (let row = grid.length - 1; row >= 1 && own.has((grid[row][labelCol] ?? '').trim()); row -= 1) n += 1
   return n
 }
 
@@ -163,7 +176,7 @@ export function planBelow(
     // the summary row into data that the next run counts again. Only a lone
     // label-column value (nothing else selected) is written there.
     const cells = raw.size > 1 ? new Map([...raw].filter(([col]) => col !== labelCol)) : raw
-    const labelled = cells.has(labelCol) ? cells : new Map([...cells, [labelCol, LABEL[kind]]])
+    const labelled = cells.has(labelCol) ? cells : new Map([...cells, [labelCol, summaryLabel(kind)]])
     if (forceFirst && index === 0 && work[start]) {
       fill(start, cells)
       start += 1
@@ -209,15 +222,21 @@ export function summaryUpdate(grid: Grid, cfg: EffortConfig, kinds: readonly Sum
   if (!range) return null
 
   const width = grid[0].length
-  const rowFor = (values: KindValues): string[] =>
-    Array.from({ length: width }, (_unused, col) => (col === labelCol ? LABEL[values.kind] : (values.cells.get(col) ?? '')))
-  const fresh = new Map(range.values.map((values) => [LABEL[values.kind], rowFor(values)] as const))
+  const rowFor = (values: KindValues, label: string): string[] =>
+    Array.from({ length: width }, (_unused, col) => (col === labelCol ? label : (values.cells.get(col) ?? '')))
+  const fresh = new Map(range.values.map((values) => [values.kind, values] as const))
 
   const replace = trailingOwnCount(grid, labelCol)
   const labelOf = (row: readonly string[]): string => (row[labelCol] ?? '').trim()
-  const kept = grid.slice(grid.length - replace).map((row) => fresh.get(labelOf(row)) ?? [...row])
-  const present = new Set(kept.map(labelOf))
-  const added = range.values.filter((values) => !present.has(LABEL[values.kind])).map(rowFor)
+  // An existing row keeps its label (whatever language wrote it); only its values change.
+  const own = ownLabels()
+  const kept = grid.slice(grid.length - replace).map((row) => {
+    const kind = own.get(labelOf(row))
+    const values = kind ? fresh.get(kind) : undefined
+    return values ? rowFor(values, labelOf(row)) : [...row]
+  })
+  const present = new Set(kept.map((row) => own.get(labelOf(row))))
+  const added = range.values.filter((values) => !present.has(values.kind)).map((values) => rowFor(values, summaryLabel(values.kind)))
   return { rows: [...kept, ...added], replace, excluded: range.excluded, inferred: range.inferred }
 }
 

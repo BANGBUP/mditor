@@ -252,3 +252,14 @@ describe('columnSummary', () => {
     expect(columnSummary(grid, 0, DEFAULT_EFFORT)).toBeNull()
   })
 })
+
+describe('trailingOwnCount in the Korean UI', () => {
+  it('leaves a hand-written English "Count" row alone', () => {
+    const g = [
+      ['항목', '값'],
+      ['a', '1'],
+      ['Count', '12'],
+    ]
+    expect(trailingOwnCount(g)).toBe(0)
+  })
+})

@@ -1,5 +1,6 @@
 import { api, shell } from '../platform'
 import { classifyLink } from '../security/url-policy'
+import { t } from '../i18n'
 
 export interface LinkDeps {
   readonly docPath: () => string | null
@@ -35,7 +36,7 @@ function follow(href: string, deps: LinkDeps): void {
     case 'markdown': {
       const base = deps.docPath()
       if (!base) {
-        deps.info('상대 링크를 열려면 먼저 문서를 저장하세요')
+        deps.info(t().app.relativeLinkNeedsSave)
         return
       }
       api.openLink(base, action.href).catch(deps.report)
@@ -47,6 +48,6 @@ function follow(href: string, deps: LinkDeps): void {
       return
     }
     case 'blocked':
-      deps.info('이 링크는 안전을 위해 열지 않습니다')
+      deps.info(t().app.linkBlocked)
   }
 }

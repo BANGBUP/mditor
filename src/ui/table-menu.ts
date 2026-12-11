@@ -1,5 +1,6 @@
 import { h } from './dom'
-import { LABEL, SUMMARY_KINDS, type SummaryKind } from '../table/compute'
+import { SUMMARY_KINDS, summaryLabel, type SummaryKind } from '../table/compute'
+import { t } from '../i18n'
 import type { TableEdit } from '../editor/table/structure'
 
 export interface TableMenuActions {
@@ -15,14 +16,18 @@ export interface TableMenuActions {
   readonly selectCellAt: (x: number, y: number) => void
 }
 
-const EDIT_ITEMS: readonly (readonly [TableEdit, string, string])[] = [
-  ['rowAbove', '위에 행 추가', ''],
-  ['rowBelow', '아래에 행 추가', ''],
-  ['colLeft', '왼쪽에 열 추가', ''],
-  ['colRight', '오른쪽에 열 추가', ''],
-  ['deleteRows', '행 삭제', '선택한 행 모두'],
-  ['deleteCols', '열 삭제', '선택한 열 모두'],
-]
+/** Row/column items as [edit, label, hint], in the UI language. */
+function editItems(): readonly (readonly [TableEdit, string, string])[] {
+  const text = t().table.menu
+  return [
+    ['rowAbove', text.rowAbove, ''],
+    ['rowBelow', text.rowBelow, ''],
+    ['colLeft', text.colLeft, ''],
+    ['colRight', text.colRight, ''],
+    ['deleteRows', text.deleteRows, text.allSelectedRows],
+    ['deleteCols', text.deleteCols, text.allSelectedCols],
+  ]
+}
 
 /** Table cells of the WYSIWYG editor (source mode and code blocks are excluded). */
 const CELL = '.ProseMirror td, .ProseMirror th'
@@ -66,17 +71,19 @@ export function installTableMenu(host: HTMLElement, actions: TableMenuActions): 
 
   const open = (x: number, y: number): void => {
     const allowed = actions.edits()
+    const text = t().table.menu
+    const edits = editItems()
     const editItem = ([edit, label, hint]: readonly [TableEdit, string, string]): HTMLButtonElement =>
       item(label, hint, () => actions.edit(edit), allowed.has(edit))
     menu.replaceChildren(
-      ...EDIT_ITEMS.slice(0, 4).map(editItem),
+      ...edits.slice(0, 4).map(editItem),
       h('hr', { class: 'table-menu-sep' }),
-      ...EDIT_ITEMS.slice(4).map(editItem),
+      ...edits.slice(4).map(editItem),
       h('hr', { class: 'table-menu-sep' }),
-      ...SUMMARY_KINDS.map((kind) => item(LABEL[kind], '선택 범위 아래 · 빈 칸', () => actions.sumKind(kind))),
+      ...SUMMARY_KINDS.map((kind) => item(summaryLabel(kind), text.kindHint, () => actions.sumKind(kind))),
       h('hr', { class: 'table-menu-sep' }),
-      item('표 아래 요약 행', '설정한 항목으로 추가/갱신', actions.appendSummary),
-      item('단위 환산기…', 'M/H · M/D · M/M', actions.convert),
+      item(text.summaryRows, text.summaryRowsHint, actions.appendSummary),
+      item(text.converter, 'M/H · M/D · M/M', actions.convert),
     )
     menu.hidden = false
     const { width, height } = menu.getBoundingClientRect()

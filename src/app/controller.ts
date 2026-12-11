@@ -6,6 +6,7 @@ import { createWysiwyg } from '../editor/wysiwyg'
 import { createSource } from '../editor/source'
 import { hideBanner, renderStatusBar, showBanner, toast, updateAppBar } from '../ui/chrome'
 import { renderPageNav } from '../ui/page-nav'
+import { t } from '../i18n'
 import { documentImageResolver, imageUrl, selectionImageResolver, storeImage } from './images'
 import { loadEffortConfig, loadSumKinds } from '../table/config'
 import type { SummaryKind } from '../table/compute'
@@ -109,18 +110,18 @@ export function createController(dom: ControllerDom) {
     hideBanner(dom.banner)
     await show(D.loaded(payload, mode, page), scroll)
     if (payload.lossy) {
-      showBanner(dom.banner, '이 파일의 일부 문자를 정확히 해석하지 못했습니다(인코딩 불명). 저장하면 그 문자가 바뀔 수 있습니다.', [
-        { label: '확인', run: () => hideBanner(dom.banner) },
+      showBanner(dom.banner, t().app.lossyBanner, [
+        { label: t().common.ok, run: () => hideBanner(dom.banner) },
       ])
     } else if (mode === 'source' && payload.text.length > D.LARGE_DOCUMENT_CHARS) {
-      toast(dom.toast, '아주 큰 파일이라 원문 모드로 열었습니다')
+      toast(dom.toast, t().app.largeFileSource)
     }
   }
 
   async function writeTo(path: string): Promise<boolean> {
     flush()
     const snapshot = doc
-    if (snapshot.lossy && !(await shell.confirm('이 파일에는 해석하지 못한 문자가 있습니다. 저장하면 그 문자가 � 로 바뀝니다. 저장할까요?'))) {
+    if (snapshot.lossy && !(await shell.confirm(t().app.confirmLossySave))) {
       return false
     }
     const text = D.textToSave(snapshot)
@@ -134,10 +135,11 @@ export function createController(dom: ControllerDom) {
         render()
         return true
       } catch (error) {
-        const { code, message: why } = toAppError(error)
-        if (code === 'conflict' && (await shell.confirm(`${why}.\n그래도 지금 내용으로 덮어쓸까요?`))) {
+        // The reason is worded here, not taken from the backend, so it follows the UI language.
+        const { code } = toAppError(error)
+        if (code === 'conflict' && (await shell.confirm(t().app.confirmOverwrite(t().platform.changedOnDisk)))) {
           expected = null
-        } else if (code === 'unencodable' && (await shell.confirm(`${why}.\nUTF-8로 바꿔서 저장할까요?`))) {
+        } else if (code === 'unencodable' && (await shell.confirm(t().app.confirmUtf8(t().platform.unencodable(format.encoding))))) {
           format = { ...format, encoding: 'utf-8', bom: false }
         } else if (code === 'conflict' || code === 'unencodable') {
           return false
@@ -160,7 +162,7 @@ export function createController(dom: ControllerDom) {
   /** Used by image paste: an untitled document must get a path first. */
   async function ensureSavedPath(): Promise<string | null> {
     if (doc.path) return doc.path
-    toast(dom.toast, '이미지를 저장할 위치가 필요합니다. 문서를 먼저 저장하세요')
+    toast(dom.toast, t().app.imageNeedsSaveToast)
     return (await serial(saveAsInner)) ? doc.path : null
   }
 
@@ -198,10 +200,10 @@ export function createController(dom: ControllerDom) {
   function showConflictBanner(): void {
     doc = D.diskChanged(doc, true)
     render()
-    showBanner(dom.banner, '다른 프로그램이 이 파일을 바꿨습니다. 편집 중인 내용과 다릅니다.', [
-      { label: '디스크 내용 불러오기 (내 편집 버림)', run: () => void serial(() => reload(true)) },
+    showBanner(dom.banner, t().app.conflictBanner, [
+      { label: t().app.reloadFromDisk, run: () => void serial(() => reload(true)) },
       {
-        label: '내 편집 유지',
+        label: t().app.keepMine,
         run: () => {
           doc = D.diskAcknowledged(doc)
           hideBanner(dom.banner)
@@ -222,7 +224,7 @@ export function createController(dom: ControllerDom) {
       return
     }
     await load(payload, scroll, doc.page)
-    if (!discard) toast(dom.toast, '다른 프로그램에서 바뀐 내용을 불러왔습니다')
+    if (!discard) toast(dom.toast, t().app.reloaded)
   }
 
   function onDocChanged(event: DocChanged): void {
@@ -231,8 +233,8 @@ export function createController(dom: ControllerDom) {
     if (!event.exists) {
       doc = D.diskChanged(doc, false)
       render()
-      showBanner(dom.banner, '파일이 삭제되었거나 이동되었습니다. 저장하면 이 위치에 다시 만듭니다.', [
-        { label: '확인', run: () => hideBanner(dom.banner) },
+      showBanner(dom.banner, t().app.deletedBanner, [
+        { label: t().common.ok, run: () => hideBanner(dom.banner) },
       ])
       return
     }
@@ -332,7 +334,7 @@ export function createController(dom: ControllerDom) {
     tableEdits: (): ReadonlySet<TableEdit> => editor?.tableEdits() ?? new Set(),
     tableEdit: (edit: TableEdit): void => {
       try {
-        if (editor && !editor.tableEdit(edit)) toast(dom.toast, '여기서는 할 수 없습니다 (머리글 행·마지막 행/열은 유지)')
+        if (editor && !editor.tableEdit(edit)) toast(dom.toast, t().app.tableEditNotAllowed)
       } catch (error) {
         report(error)
       }

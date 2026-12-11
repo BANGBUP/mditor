@@ -15,6 +15,7 @@ import {
   type Settings,
   type TextFormat,
 } from '../ipc/schemas'
+import { t } from '../i18n'
 import type { CloseGuard, Platform, PlatformApi, PlatformEvents, PlatformShell, SaveCloseChoice, Unlisten } from './types'
 
 const optionalPath = z.string().nullable()
@@ -49,13 +50,14 @@ const events: PlatformEvents = {
 }
 
 async function confirmSaveClose(name: string): Promise<SaveCloseChoice> {
-  const answer = await message(`"${name}"의 변경 내용을 저장할까요?`, {
+  const text = t().platform
+  const answer = await message(text.confirmSaveChanges(name), {
     title: 'mditor',
     kind: 'warning',
-    buttons: { yes: '저장', no: '저장 안 함', cancel: '취소' },
+    buttons: { yes: text.save, no: text.dontSave, cancel: text.cancel },
   })
-  if (answer === 'Yes' || answer === '저장') return 'save'
-  if (answer === 'No' || answer === '저장 안 함') return 'discard'
+  if (answer === 'Yes' || answer === text.save) return 'save'
+  if (answer === 'No' || answer === text.dontSave) return 'discard'
   return 'cancel'
 }
 

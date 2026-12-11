@@ -1,5 +1,6 @@
 import { h } from './dom'
-import { SYMBOL_GROUPS } from './symbols'
+import { SYMBOL_GROUPS, symbolGroupName } from './symbols'
+import { t } from '../i18n'
 
 export interface SymbolPalette {
   readonly element: HTMLElement
@@ -27,13 +28,13 @@ export function createSymbolPalette(onPick: (char: string) => void): SymbolPalet
   }
 
   const groups = SYMBOL_GROUPS.map((group) =>
-    h('div', { class: 'symbol-group' }, h('div', { class: 'symbol-group-name' }, group.name), h('div', { class: 'symbol-grid' }, ...group.chars.map(charButton))),
+    h('div', { class: 'symbol-group' }, h('div', { class: 'symbol-group-name' }, symbolGroupName(group.id)), h('div', { class: 'symbol-grid' }, ...group.chars.map(charButton))),
   )
 
   const panel = h(
     'div',
-    { class: 'symbol-palette', role: 'dialog', 'aria-label': '특수문자' },
-    h('div', { class: 'symbol-head' }, h('span', {}, '특수문자'), h('button', { type: 'button', class: 'symbol-close', title: '닫기 (Esc)', onclick: () => instance.close() }, '✕')),
+    { class: 'symbol-palette', role: 'dialog', 'aria-label': t().symbols.title },
+    h('div', { class: 'symbol-head' }, h('span', {}, t().symbols.title), h('button', { type: 'button', class: 'symbol-close', title: t().common.closeEsc, onclick: () => instance.close() }, '✕')),
     ...groups,
   )
 

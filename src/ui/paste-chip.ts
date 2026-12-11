@@ -1,4 +1,5 @@
 import { h } from './dom'
+import { t } from '../i18n'
 
 /** How long the chip waits for a click before it goes away on its own. */
 const LIFETIME_MS = 10_000
@@ -12,7 +13,7 @@ const MODIFIERS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock'])
  * few seconds. Returns a function that dismisses it.
  */
 export function showPasteChip(at: { x: number; y: number }, label: string, action: () => void): () => void {
-  const chip = h('button', { type: 'button', class: 'paste-chip', title: '붙여넣은 부분을 마크다운 원문 코드 블록으로 바꿉니다' },
+  const chip = h('button', { type: 'button', class: 'paste-chip', title: t().pasteChip.title },
     label,
   ) as HTMLButtonElement
   document.body.append(chip)

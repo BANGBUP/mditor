@@ -10,6 +10,8 @@ export default defineConfig({
   test: {
     environment: 'jsdom',
     include: ['tests/unit/**/*.test.ts'],
+    // Existing assertions are written against the Korean UI text.
+    setupFiles: ['tests/unit/setup-locale.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.ts'],

@@ -19,6 +19,7 @@ import type {
 } from '../types'
 import { detectFormat, encodeDocument, hashBytes } from './decode'
 import { createRegistry, type StoredFile } from './handles'
+import { t } from '../../i18n'
 
 /** Minimal slice of the File System Access API we rely on. */
 interface FsWindow extends Window {
@@ -36,8 +37,8 @@ const MAX_INLINE_IMAGE_BYTES = 32 * 1024 * 1024
 const settingsListeners = new Set<(settings: Settings) => void>()
 let closeGuardInstalled = false
 
-const MARKDOWN_TYPES = [
-  { description: '마크다운', accept: { 'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt'] } },
+const markdownTypes = () => [
+  { description: t().platform.markdownFiles, accept: { 'text/markdown': ['.md', '.markdown'], 'text/plain': ['.txt'] } },
 ]
 
 const unsupported = (message: string) => ({ code: 'unsupported', message })
@@ -48,7 +49,7 @@ function isAbort(error: unknown): boolean {
 
 async function bytesOf(entry: StoredFile): Promise<Uint8Array> {
   const file = entry.handle ? await entry.handle.getFile() : entry.file
-  if (!file) throw unsupported('파일 내용을 읽을 수 없습니다')
+  if (!file) throw unsupported(t().platform.cannotRead)
   return new Uint8Array(await file.arrayBuffer())
 }
 
@@ -80,7 +81,7 @@ const api: PlatformApi = {
   async pickOpen() {
     if (hasFsAccess) {
       try {
-        const [handle] = await win.showOpenFilePicker!({ types: MARKDOWN_TYPES, multiple: false })
+        const [handle] = await win.showOpenFilePicker!({ types: markdownTypes(), multiple: false })
         if (!handle) return null
         return registry.put({ name: handle.name, handle, file: await handle.getFile() })
       } catch (error) {
@@ -95,7 +96,7 @@ const api: PlatformApi = {
   async pickSave(suggested) {
     if (hasFsAccess) {
       try {
-        const handle = await win.showSaveFilePicker!({ suggestedName: suggested, types: MARKDOWN_TYPES })
+        const handle = await win.showSaveFilePicker!({ suggestedName: suggested, types: markdownTypes() })
         return registry.put({ name: handle.name, handle, file: null })
       } catch (error) {
         if (isAbort(error)) return null
@@ -107,7 +108,7 @@ const api: PlatformApi = {
 
   async openDocument(path): Promise<DocPayload> {
     const entry = registry.get(path)
-    if (!entry) throw unsupported('이 문서를 찾을 수 없습니다')
+    if (!entry) throw unsupported(t().platform.docNotFound)
     const bytes = await bytesOf(entry)
     const decoded = detectFormat(bytes)
     return { path, text: decoded.text, format: decoded.format, hash: await hashBytes(bytes), lossy: decoded.lossy }
@@ -119,7 +120,7 @@ const api: PlatformApi = {
     if (entry?.handle) {
       if (expectedHash !== null) {
         const current = await hashBytes(await bytesOf(entry))
-        if (current !== expectedHash) throw { code: 'conflict', message: '다른 프로그램이 이 파일을 바꿨습니다' }
+        if (current !== expectedHash) throw { code: 'conflict', message: t().platform.changedOnDisk }
       }
       const writable = await entry.handle.createWritable()
       await writable.write(bytes as unknown as ArrayBuffer)
@@ -134,14 +135,14 @@ const api: PlatformApi = {
   async saveImage(_docPath, data, ext) {
     // base64 expands bytes by 4/3; reject oversize before building the data URI.
     if (data.length * 0.75 > MAX_INLINE_IMAGE_BYTES) {
-      throw unsupported('이미지가 너무 큽니다(32MB 이하만 넣을 수 있습니다)')
+      throw unsupported(t().platform.imageTooLarge)
     }
     const mime = mimeForExtension(ext) ?? 'image/png'
     return `data:${mime};base64,${data}`
   },
 
   readImage() {
-    return Promise.reject(unsupported('브라우저 버전에서는 문서 폴더의 이미지 파일을 읽을 수 없습니다'))
+    return Promise.reject(unsupported(t().platform.webNoLocalImages))
   },
 
   async openWindow() {
@@ -149,7 +150,7 @@ const api: PlatformApi = {
   },
 
   openLink() {
-    return Promise.reject(unsupported('브라우저 버전에서는 문서 안의 파일 링크 열기를 지원하지 않습니다'))
+    return Promise.reject(unsupported(t().platform.webNoFileLinks))
   },
 
   async getSettings(): Promise<Settings> {
@@ -169,7 +170,7 @@ const api: PlatformApi = {
 
   async dataLocation() {
     // `portable` only drives a desktop-only status warning; keep it quiet on web.
-    return dataLocationSchema.parse({ dir: '브라우저 로컬 저장소', portable: true })
+    return dataLocationSchema.parse({ dir: t().platform.browserStorage, portable: true })
   },
 
   async associationStatus() {
@@ -177,11 +178,11 @@ const api: PlatformApi = {
   },
 
   associationRegister() {
-    return Promise.reject(unsupported('브라우저 버전에서는 파일 연결을 지원하지 않습니다'))
+    return Promise.reject(unsupported(t().platform.webNoAssociation))
   },
 
   associationUnregister() {
-    return Promise.reject(unsupported('브라우저 버전에서는 파일 연결을 지원하지 않습니다'))
+    return Promise.reject(unsupported(t().platform.webNoAssociation))
   },
 
   fileUrl() {
@@ -218,7 +219,7 @@ const shell: PlatformShell = {
   },
   async confirmSaveClose(name): Promise<SaveCloseChoice> {
     // The browser offers only OK/Cancel, so never discard silently: OK saves.
-    return window.confirm(`"${name}"의 변경 내용을 저장할까요?\n확인: 저장 후 닫기 / 취소: 닫지 않음`) ? 'save' : 'cancel'
+    return window.confirm(t().platform.webConfirmSaveClose(name)) ? 'save' : 'cancel'
   },
   async setTitle(title) {
     document.title = title

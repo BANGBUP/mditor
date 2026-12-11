@@ -3,6 +3,7 @@ import type { DocState } from '../state/document'
 import { isDirty } from '../state/document'
 import type { DataLocation } from '../ipc/schemas'
 import { APP_VERSION, versionLabel } from '../version'
+import { t } from '../i18n'
 
 export interface AppBarActions {
   readonly newWindow: () => void
@@ -24,25 +25,26 @@ function button(label: string, title: string, onClick: () => void, id?: string, 
 }
 
 export function renderAppBar(container: HTMLElement, actions: AppBarActions): void {
+  const text = t().appBar
   container.replaceChildren(
-    button('새 창', '새 창 (Ctrl+N)', actions.newWindow),
-    button('열기', '열기 (Ctrl+O)', actions.open),
-    button('저장', '저장 (Ctrl+S)', actions.save, 'btn-save'),
-    button('다른 이름으로', '다른 이름으로 저장 (Ctrl+Shift+S)', actions.saveAs),
+    button(text.newWindow, text.newWindowTitle, actions.newWindow),
+    button(text.open, text.openTitle, actions.open),
+    button(text.save, text.saveTitle, actions.save, 'btn-save'),
+    button(text.saveAs, text.saveAsTitle, actions.saveAs),
     h('span', { class: 'bar-spacer' }),
     h('span', { id: 'page-nav', class: 'page-nav', hidden: true }),
     h('span', { class: 'bar-spacer' }),
-    button('∑ 합계', '표 계산 (설정에서 고른 합계·평균·개수). 셀을 드래그=선택 범위 아래에 / 빈 셀=그 칸에 / 그 외=미리보기. 표에서 우클릭하면 항목 선택. M/H·M/D·M/M 환산', actions.tableSum, 'btn-sum', true),
-    button('⇄ 환산', '단위 환산기 (m/h·m/d·m/m)', actions.convert, 'btn-convert'),
-    button('Ω 기호', '특수문자 넣기 (구성도·체크박스·화살표 등)', actions.symbols, 'btn-symbols'),
-    button('원문 보기', 'WYSIWYG / 마크다운 원문 전환 (Ctrl+/)', actions.toggleMode, 'btn-mode'),
-    button('설정', '설정 (Ctrl+,)', actions.settings),
+    button(text.sum, text.sumTitle, actions.tableSum, 'btn-sum', true),
+    button(text.convert, text.convertTitle, actions.convert, 'btn-convert'),
+    button(text.symbols, text.symbolsTitle, actions.symbols, 'btn-symbols'),
+    button(text.source, text.modeTitle, actions.toggleMode, 'btn-mode'),
+    button(text.settings, text.settingsTitle, actions.settings),
   )
 }
 
 export function updateAppBar(container: HTMLElement, doc: DocState): void {
   const mode = container.querySelector<HTMLButtonElement>('#btn-mode')
-  if (mode) mode.textContent = doc.mode === 'source' ? '편집 화면' : '원문 보기'
+  if (mode) mode.textContent = doc.mode === 'source' ? t().appBar.wysiwyg : t().appBar.source
   container.querySelector('#btn-save')?.classList.toggle('dirty', isDirty(doc))
 }
 
@@ -54,15 +56,16 @@ const ENCODING_LABEL: Readonly<Record<string, string>> = {
 }
 
 export function renderStatusBar(container: HTMLElement, doc: DocState, location: DataLocation | null): void {
+  const text = t().status
   const items = [
-    h('span', { class: 'status-path', title: doc.path ?? '' }, doc.path ?? '저장되지 않은 새 문서'),
+    h('span', { class: 'status-path', title: doc.path ?? '' }, doc.path ?? text.unsaved),
     h('span', { class: 'bar-spacer' }),
-    doc.disk === 'deleted' && h('span', { class: 'status-warn' }, '디스크에 없음'),
-    h('span', {}, doc.mode === 'source' ? '원문 모드' : 'WYSIWYG'),
+    doc.disk === 'deleted' && h('span', { class: 'status-warn' }, text.notOnDisk),
+    h('span', {}, doc.mode === 'source' ? text.sourceMode : 'WYSIWYG'),
     h('span', {}, `${ENCODING_LABEL[doc.format.encoding]}${doc.format.bom ? ' BOM' : ''}`),
     h('span', {}, doc.format.eol.toUpperCase()),
-    location && !location.portable && h('span', { class: 'status-warn', title: location.dir }, '비포터블 모드'),
-    h('span', { class: 'status-version', title: `빌드: ${versionLabel()}` }, `v${APP_VERSION}`),
+    location && !location.portable && h('span', { class: 'status-warn', title: location.dir }, text.nonPortable),
+    h('span', { class: 'status-version', title: text.build(versionLabel()) }, `v${APP_VERSION}`),
   ]
   container.replaceChildren(...items.filter((x): x is HTMLSpanElement => Boolean(x)))
 }

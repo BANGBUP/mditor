@@ -1,7 +1,8 @@
 {
   "name": "mditor",
   "private": true,
-  "version": "0.2.4",
+  "license": "MIT",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite",

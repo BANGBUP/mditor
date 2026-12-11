@@ -14,6 +14,7 @@ import {
 } from '../../table/compute'
 import type { EffortConfig } from '../../table/effort'
 import type { FilledCellAction, TableSumOutcome } from './outcome'
+import { t } from '../../i18n'
 
 interface TableContext {
   readonly table: ProseNode
@@ -55,7 +56,7 @@ function toGrid(table: ProseNode): Grid {
 
 function nodeTypes(schema: Schema) {
   const { table_row: row, table_cell: cell, paragraph } = schema.nodes
-  if (!row || !cell || !paragraph) throw new Error('이 표 형식에는 합계를 넣을 수 없습니다')
+  if (!row || !cell || !paragraph) throw new Error(t().editor.tableNoSummary)
   const para = (text: string): ProseNode => (text ? paragraph.createChecked(null, schema.text(text)) : paragraph.createChecked())
   return { row, cell, para }
 }
@@ -81,7 +82,7 @@ function applyPlan(view: EditorView, tablePos: number, plan: readonly Placement[
   const tr = view.state.tr
   const tableNow = (): ProseNode => {
     const node = tr.doc.nodeAt(tablePos)
-    if (!node) throw new Error('표를 찾지 못했습니다')
+    if (!node) throw new Error(t().editor.tableNotFound)
     return node
   }
 

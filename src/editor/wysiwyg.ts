@@ -17,6 +17,7 @@ import { applyTableEdit, selectCellAt, tableEditsAt } from './table/structure'
 import { installTablePaste } from './table/paste-tables'
 import type { ImageResolver } from '../clipboard/inline-images'
 import { createFindBar } from '../ui/find-bar'
+import { t } from '../i18n'
 
 export interface WysiwygOptions extends EditorOptions {
   readonly dark: boolean
@@ -44,17 +45,17 @@ export async function createWysiwyg(options: WysiwygOptions): Promise<EditorHand
       [Crepe.Feature.TopBar]: true,
     },
     featureConfigs: {
-      [Crepe.Feature.Placeholder]: { text: '여기에 내용을 입력하세요…  ( / 를 입력하면 블록 메뉴)', mode: 'doc' },
+      [Crepe.Feature.Placeholder]: { text: t().editor.placeholder, mode: 'doc' },
       [Crepe.Feature.ImageBlock]: {
         proxyDomURL: options.resolveImage,
         onUpload: options.uploadImage,
         inlineOnUpload: options.uploadImage,
         blockOnUpload: options.uploadImage,
-        blockCaptionPlaceholderText: '이미지 설명',
-        blockUploadPlaceholderText: '또는 이미지 주소 붙여넣기',
-        inlineUploadPlaceholderText: '또는 이미지 주소 붙여넣기',
-        blockUploadButton: '이미지 파일 선택',
-        inlineUploadButton: '파일',
+        blockCaptionPlaceholderText: t().editor.imageCaption,
+        blockUploadPlaceholderText: t().editor.pasteImageUrl,
+        inlineUploadPlaceholderText: t().editor.pasteImageUrl,
+        blockUploadButton: t().editor.chooseImageFile,
+        inlineUploadButton: t().editor.imageFile,
       },
       [Crepe.Feature.CodeMirror]: { theme: options.dark ? oneDark : [] },
     },

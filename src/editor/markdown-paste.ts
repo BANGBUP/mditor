@@ -1,8 +1,10 @@
 import { Slice, type Node as ProseNode } from '@milkdown/kit/prose/model'
-import { TextSelection, type EditorState, type Transaction } from '@milkdown/kit/prose/state'
+import type { EditorState, Transaction } from '@milkdown/kit/prose/state'
 import type { EditorView } from '@milkdown/kit/prose/view'
 import { markdownPasteSource } from '../clipboard/markdown-detect'
 import { showPasteChip } from '../ui/paste-chip'
+import { t } from '../i18n'
+import { replaceEmptyLine } from './block-insert'
 
 /** Markdown text → editor document (Milkdown's parser). */
 export type MarkdownParser = (markdown: string) => ProseNode
@@ -28,21 +30,11 @@ interface PastePlan {
 export function planMarkdownPaste(state: EditorState, parse: MarkdownParser, markdown: string): PastePlan | null {
   const parsed = parse(markdown)
   if (parsed.content.size === 0 || parsed.textContent.trim() === '') return null
-  const { $from, empty } = state.selection
   // On an empty line whose container accepts these blocks as they are, they
   // replace the line (a heading stays a heading). Elsewhere — inside text, a
   // table cell, a list item's first line — the outer blocks open and merge.
-  if (empty && $from.depth > 0 && $from.parent.isTextblock && $from.parent.content.size === 0) {
-    const index = $from.index(-1)
-    if ($from.node(-1).canReplace(index, index + 1, parsed.content)) {
-      const from = $from.before()
-      const after = $from.after()
-      const tr = state.tr.replaceWith(from, after, parsed.content)
-      const to = tr.mapping.map(after, 1)
-      tr.setSelection(TextSelection.near(tr.doc.resolve(to), -1)).scrollIntoView()
-      return { tr, from, to }
-    }
-  }
+  const onEmptyLine = replaceEmptyLine(state, parsed.content)
+  if (onEmptyLine) return onEmptyLine
   const start = state.selection.from
   const tr = state.tr.replaceSelection(Slice.maxOpen(parsed.content)).scrollIntoView()
   return { tr, from: tr.mapping.map(start, -1), to: tr.selection.to }
@@ -102,7 +94,7 @@ export function installMarkdownPaste(
   const offerChip = (pasted: PastedMarkdown): void => {
     if (!canHoldCodeBlock(pasted.doc, pasted.from)) return
     const at = view.coordsAtPos(pasted.to)
-    dismissChip = showPasteChip({ x: at.left, y: at.bottom }, '원문 코드 블록으로 바꾸기', () => {
+    dismissChip = showPasteChip({ x: at.left, y: at.bottom }, t().editor.pasteAsCode, () => {
       if (revertToCodeBlock(view, pasted)) view.focus()
     })
   }

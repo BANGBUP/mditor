@@ -2,6 +2,7 @@
 name = "mditor"
 version = "0.1.0"
 description = "Portable WYSIWYG markdown editor"
+license = "MIT"
 edition = "2021"
 
 [lib]

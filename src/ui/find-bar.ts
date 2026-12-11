@@ -1,6 +1,7 @@
 import type { FindController } from '../editor/find/find-controller'
 import type { FindState } from '../search/model'
 import { h } from './dom'
+import { t } from '../i18n'
 
 export interface FindBar {
   readonly element: HTMLElement
@@ -17,10 +18,11 @@ export interface FindBar {
  * closes. `onClose` returns focus to the editor.
  */
 export function createFindBar(controller: FindController, onClose: () => void): FindBar {
+  const text = t().find
   const count = h('span', { class: 'find-count', 'aria-live': 'polite' }, '0/0')
-  const findInput = h('input', { type: 'text', class: 'find-input', placeholder: '찾기', 'aria-label': '찾기' })
-  const replaceInput = h('input', { type: 'text', class: 'find-input', placeholder: '바꾸기', 'aria-label': '바꾸기' })
-  const caseToggle = h('button', { type: 'button', class: 'find-btn find-case', title: '대소문자 구분' }, 'Aa')
+  const findInput = h('input', { type: 'text', class: 'find-input', placeholder: text.find, 'aria-label': text.find })
+  const replaceInput = h('input', { type: 'text', class: 'find-input', placeholder: text.replace, 'aria-label': text.replace })
+  const caseToggle = h('button', { type: 'button', class: 'find-btn find-case', title: text.matchCase }, 'Aa')
 
   let open = false
   let caseSensitive = false
@@ -53,16 +55,16 @@ export function createFindBar(controller: FindController, onClose: () => void): 
       findInput,
       caseToggle,
       count,
-      h('button', { type: 'button', class: 'find-btn', title: '이전', onclick: () => controller.prev() }, '◀'),
-      h('button', { type: 'button', class: 'find-btn', title: '다음', onclick: () => controller.next() }, '▶'),
-      h('button', { type: 'button', class: 'find-btn find-close', title: '닫기 (Esc)', onclick: () => instance.close() }, '✕'),
+      h('button', { type: 'button', class: 'find-btn', title: text.prev, onclick: () => controller.prev() }, '◀'),
+      h('button', { type: 'button', class: 'find-btn', title: text.next, onclick: () => controller.next() }, '▶'),
+      h('button', { type: 'button', class: 'find-btn find-close', title: t().common.closeEsc, onclick: () => instance.close() }, '✕'),
     ),
     h(
       'div',
       { class: 'find-row' },
       replaceInput,
-      h('button', { type: 'button', class: 'find-btn', onclick: () => controller.replaceCurrent() }, '바꾸기'),
-      h('button', { type: 'button', class: 'find-btn', onclick: () => controller.replaceAll() }, '모두'),
+      h('button', { type: 'button', class: 'find-btn', onclick: () => controller.replaceCurrent() }, text.replace),
+      h('button', { type: 'button', class: 'find-btn', onclick: () => controller.replaceAll() }, text.replaceAll),
     ),
   )
 

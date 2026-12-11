@@ -1,5 +1,7 @@
 import type { PreviewColumn } from '../editor/table/outcome'
 import { h } from './dom'
+import { t } from '../i18n'
+import { SUMMARY_KINDS, summaryLabel } from '../table/compute'
 
 export interface SumPopover {
   readonly element: HTMLElement
@@ -19,12 +21,12 @@ export function createSumPopover(onAppend: () => void): SumPopover {
   const appendBtn = h(
     'button',
     { type: 'button', class: 'sum-append', onclick: () => { instance.close(); onAppend() } },
-    '표 아래 요약 행 추가/갱신 (설정한 항목)',
+    t().table.popover.append,
   )
   const panel = h(
     'div',
-    { class: 'sum-popover', role: 'dialog', 'aria-label': '열 합계' },
-    h('div', { class: 'sum-head' }, title, h('button', { type: 'button', class: 'sum-close', title: '닫기 (Esc)', onclick: () => instance.close() }, '✕')),
+    { class: 'sum-popover', role: 'dialog', 'aria-label': t().table.popover.ariaLabel },
+    h('div', { class: 'sum-head' }, title, h('button', { type: 'button', class: 'sum-close', title: t().common.closeEsc, onclick: () => instance.close() }, '✕')),
     rows,
     appendBtn,
   )
@@ -46,8 +48,8 @@ export function createSumPopover(onAppend: () => void): SumPopover {
   const instance: SumPopover = {
     element: panel,
     show(column) {
-      title.textContent = `열: ${column.header || '(제목 없음)'}`
-      rows.replaceChildren(row('합계', column.sum), row('평균', column.avg), row('개수', column.count))
+      title.textContent = t().table.popover.column(column.header)
+      rows.replaceChildren(...SUMMARY_KINDS.map((kind) => row(summaryLabel(kind), column[kind])))
       if (!open) {
         open = true
         panel.classList.add('visible')

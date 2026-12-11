@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { SYMBOL_GROUPS } from '../../../src/ui/symbols'
+import { SYMBOL_GROUPS, symbolGroupName } from '../../../src/ui/symbols'
 
 describe('SYMBOL_GROUPS', () => {
   it('has named, non-empty groups', () => {
     expect(SYMBOL_GROUPS.length).toBeGreaterThan(3)
     for (const group of SYMBOL_GROUPS) {
-      expect(group.name).toBeTruthy()
+      expect(symbolGroupName(group.id)).toBeTruthy()
       expect(group.chars.length).toBeGreaterThan(0)
     }
   })

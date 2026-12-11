@@ -4,6 +4,7 @@ import { splitFrontmatter } from '../preserve/frontmatter'
 import { basename } from '../media/image-src'
 import { keepPageEnding, pageAt, pageStart, paginate, referenceDefinitions, type PageInfo } from '../paging/paginate'
 import { APP_VERSION } from '../version'
+import { t } from '../i18n'
 
 export type EditorMode = 'wysiwyg' | 'source'
 export type DiskState = 'ok' | 'changed' | 'deleted'
@@ -192,7 +193,7 @@ export function isPristineUntitled(doc: DocState): boolean {
 }
 
 export function displayName(doc: DocState): string {
-  return doc.path ? basename(doc.path) : '제목 없음'
+  return doc.path ? basename(doc.path) : t().doc.untitled
 }
 
 export function windowTitle(doc: DocState): string {
@@ -203,5 +204,5 @@ export function suggestedFileName(doc: DocState): string {
   if (doc.path) return basename(doc.path)
   const heading = /^#{1,6}\s+(.+)$/m.exec(doc.current)?.[1] ?? ''
   const safe = heading.replace(/[\\/:*?"<>|#[\]]/g, '').trim().slice(0, 60)
-  return `${safe || '제목 없음'}.md`
+  return `${safe || t().doc.untitled}.md`
 }

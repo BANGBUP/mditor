@@ -1,4 +1,5 @@
 import { splitFrontmatter } from '../preserve/frontmatter'
+import { t } from '../i18n'
 
 /** Documents longer than this are shown one virtual page at a time. */
 export const PAGING_THRESHOLD = 120_000
@@ -75,7 +76,7 @@ export function paginate(text: string, target = PAGE_TARGET, threshold = PAGING_
 
   return cuts.slice(0, -1).map((start, i) => {
     const pageText = text.slice(start, cuts[i + 1])
-    return { text: pageText, title: titleOf(pageText) || `페이지 ${i + 1}` }
+    return { text: pageText, title: titleOf(pageText) || t().doc.page(i + 1) }
   })
 }
 

@@ -1,4 +1,4 @@
-# mditor — 설치 없는 단일 파일 WYSIWYG 마크다운 편집기
+# mditor — single-file WYSIWYG 마크다운 편집기 (설치 없음)
 
 [English](README.md) · **한국어**
 

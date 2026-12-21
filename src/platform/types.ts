@@ -19,7 +19,8 @@ export type SaveCloseChoice = 'save' | 'discard' | 'cancel'
  */
 export interface PlatformApi {
   pickOpen(): Promise<string | null>
-  pickSave(suggested: string): Promise<string | null>
+  /** `current` is the open document's path; the dialog starts in its folder. */
+  pickSave(suggested: string, current: string | null): Promise<string | null>
   openDocument(path: string): Promise<DocPayload>
   saveDocument(path: string, text: string, format: TextFormat, expectedHash: string | null): Promise<string>
   saveImage(docPath: string, data: string, ext: string, stamp: string): Promise<string>

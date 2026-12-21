@@ -22,7 +22,7 @@ const optionalPath = z.string().nullable()
 
 const api: PlatformApi = {
   pickOpen: async () => optionalPath.parse(await invoke('pick_open')),
-  pickSave: async (suggested) => optionalPath.parse(await invoke('pick_save', { suggested })),
+  pickSave: async (suggested, current) => optionalPath.parse(await invoke('pick_save', { suggested, current })),
   openDocument: async (path): Promise<DocPayload> => docPayloadSchema.parse(await invoke('open_document', { path })),
   saveDocument: async (path, text, format: TextFormat, expectedHash) =>
     z.string().parse(await invoke('save_document', { path, text, format, expectedHash })),

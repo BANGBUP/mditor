@@ -28,9 +28,32 @@ fn allow_assets_in(app: &AppHandle, doc: &Path) {
     }
 }
 
+/// Folder the dialogs fall back to: the one holding the exe, since the
+/// portable exe usually sits next to the documents it edits.
+fn exe_dir() -> Option<PathBuf> {
+    std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
+}
+
+/// Save dialogs start in the open document's folder, otherwise in `fallback`.
+fn save_start_dir(document: Option<&Path>, fallback: Option<PathBuf>) -> Option<PathBuf> {
+    document
+        .and_then(Path::parent)
+        .filter(|dir| !dir.as_os_str().is_empty())
+        .map(Path::to_path_buf)
+        .or(fallback)
+}
+
+fn file_dialog(app: &AppHandle, start: Option<PathBuf>) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
+    let dialog = app.dialog().file();
+    match start {
+        Some(dir) => dialog.set_directory(dir),
+        None => dialog,
+    }
+}
+
 #[tauri::command]
 pub async fn pick_open(app: AppHandle, state: State<'_, AppState>) -> AppResult<Option<String>> {
-    let picked = app.dialog().file().add_filter("Markdown", &["md", "markdown", "mdown", "mkd"]).blocking_pick_file();
+    let picked = file_dialog(&app, exe_dir()).add_filter("Markdown", &["md", "markdown", "mdown", "mkd"]).blocking_pick_file();
     Ok(picked.and_then(|f| f.into_path().ok()).map(|p| {
         state.scope.allow(&p);
         p.to_string_lossy().into_owned()
@@ -38,10 +61,15 @@ pub async fn pick_open(app: AppHandle, state: State<'_, AppState>) -> AppResult<
 }
 
 #[tauri::command]
-pub async fn pick_save(app: AppHandle, state: State<'_, AppState>, suggested: String) -> AppResult<Option<String>> {
-    let picked = app
-        .dialog()
-        .file()
+pub async fn pick_save(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    suggested: String,
+    current: Option<String>,
+) -> AppResult<Option<String>> {
+    // Only a document this app already opened may steer the dialog.
+    let document = current.and_then(|p| state.scope.check(&p).ok());
+    let picked = file_dialog(&app, save_start_dir(document.as_deref(), exe_dir()))
         .add_filter("Markdown", &["md"])
         .set_file_name(suggested)
         .blocking_save_file();
@@ -220,6 +248,21 @@ pub fn association_unregister() -> AppResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn dialogs_fall_back_to_the_exe_folder() {
+        let exe = std::env::current_exe().unwrap();
+        assert_eq!(exe_dir().as_deref(), exe.parent());
+    }
+
+    #[test]
+    fn save_starts_in_the_document_folder() {
+        let fallback = Some(PathBuf::from("C:/tools"));
+        let doc = PathBuf::from("D:/notes/plan.md");
+        assert_eq!(save_start_dir(Some(&doc), fallback.clone()), Some(PathBuf::from("D:/notes")));
+        assert_eq!(save_start_dir(None, fallback.clone()), fallback);
+        assert_eq!(save_start_dir(Some(Path::new("plan.md")), fallback.clone()), fallback);
+    }
 
     #[test]
     fn mime_rejects_non_raster() {

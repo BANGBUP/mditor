@@ -151,7 +151,7 @@ export function createController(dom: ControllerDom) {
   }
 
   async function saveAsInner(): Promise<boolean> {
-    const path = await api.pickSave(D.suggestedFileName(doc))
+    const path = await api.pickSave(D.suggestedFileName(doc), doc.path)
     return path ? writeTo(path) : false
   }
 

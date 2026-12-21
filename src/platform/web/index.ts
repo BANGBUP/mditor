@@ -19,6 +19,7 @@ import type {
 } from '../types'
 import { detectFormat, encodeDocument, hashBytes } from './decode'
 import { createRegistry, type StoredFile } from './handles'
+import { pickerStart } from './picker-start'
 import { t } from '../../i18n'
 
 /** Minimal slice of the File System Access API we rely on. */
@@ -42,6 +43,11 @@ const markdownTypes = () => [
 ]
 
 const unsupported = (message: string) => ({ code: 'unsupported', message })
+
+/** Picker start options for the document at `current` (a registry path). */
+function startFor(current: string | null) {
+  return pickerStart(current ? registry.get(current)?.handle : null)
+}
 
 function isAbort(error: unknown): boolean {
   return error instanceof DOMException && error.name === 'AbortError'
@@ -78,10 +84,10 @@ function downloadBytes(name: string, bytes: Uint8Array): void {
 }
 
 const api: PlatformApi = {
-  async pickOpen() {
+  async pickOpen(current) {
     if (hasFsAccess) {
       try {
-        const [handle] = await win.showOpenFilePicker!({ types: markdownTypes(), multiple: false })
+        const [handle] = await win.showOpenFilePicker!({ types: markdownTypes(), multiple: false, ...startFor(current) })
         if (!handle) return null
         return registry.put({ name: handle.name, handle, file: await handle.getFile() })
       } catch (error) {
@@ -93,10 +99,10 @@ const api: PlatformApi = {
     return file ? registry.put({ name: file.name, handle: null, file }) : null
   },
 
-  async pickSave(suggested) {
+  async pickSave(suggested, current) {
     if (hasFsAccess) {
       try {
-        const handle = await win.showSaveFilePicker!({ suggestedName: suggested, types: markdownTypes() })
+        const handle = await win.showSaveFilePicker!({ suggestedName: suggested, types: markdownTypes(), ...startFor(current) })
         return registry.put({ name: handle.name, handle, file: null })
       } catch (error) {
         if (isAbort(error)) return null

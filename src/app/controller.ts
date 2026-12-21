@@ -291,7 +291,7 @@ export function createController(dom: ControllerDom) {
     newWindow: () => void api.openWindow(null).catch(report),
     open: () =>
       void serial(async () => {
-        const path = await api.pickOpen()
+        const path = await api.pickOpen(doc.path)
         if (path) await openPath(path)
       }),
     openFiles: (paths: readonly string[]) =>

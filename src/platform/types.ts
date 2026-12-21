@@ -18,7 +18,8 @@ export type SaveCloseChoice = 'save' | 'discard' | 'cancel'
  * and `localStorage`. The shape is identical so shared code never branches.
  */
 export interface PlatformApi {
-  pickOpen(): Promise<string | null>
+  /** `current` is the open document's path; the web picker starts in its folder. */
+  pickOpen(current: string | null): Promise<string | null>
   /** `current` is the open document's path; the dialog starts in its folder. */
   pickSave(suggested: string, current: string | null): Promise<string | null>
   openDocument(path: string): Promise<DocPayload>
